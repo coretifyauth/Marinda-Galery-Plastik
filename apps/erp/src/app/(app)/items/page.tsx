@@ -111,9 +111,8 @@ export default function ItemsPage() {
   // item_units: keyed off item id, dipakai buat nampilin harga satuan jual per item di baris
   // tabel -- tetap fetch semua (gak difilter per-halaman), sama kayak sebelum rollout ini.
   const loadAux = useCallback(async () => {
-    const [{ data: units }, { data: cats }, { data: brs }, { data: refs, error: refsError }] =
+    const [{ data: cats }, { data: brs }, { data: refs, error: refsError }] =
       await Promise.all([
-        supabase.from("item_units").select("id, item_id, unit_label, conversion_factor, price, is_base, is_default_sale"),
         supabase.from("item_categories").select("id, name, archived_at").order("name"),
         supabase.from("item_brands").select("id, name, archived_at").order("name"),
         supabase.from("items").select("category_id, brand_id"),
@@ -123,11 +122,28 @@ export default function ItemsPage() {
       return;
     }
     setLoadError(null);
-    setItemUnits((units ?? []) as ItemUnit[]);
     setCategories((cats ?? []) as ItemCategory[]);
     setBrands((brs ?? []) as ItemBrand[]);
     setItemRefs((refs ?? []) as ItemRef[]);
   }, []);
+
+  // Satuan jual cuma buat item di halaman aktif -- fetch semua kena cap max_rows 1000 PostgREST
+  // (item di luar 1000 baris pertama tampil "-").
+  const pageItemIds = items.map((i) => i.id).join(",");
+  useEffect(() => {
+    if (!pageItemIds) return;
+    let active = true;
+    supabase
+      .from("item_units")
+      .select("id, item_id, unit_label, conversion_factor, price, is_base, is_default_sale")
+      .in("item_id", pageItemIds.split(","))
+      .then(({ data }) => {
+        if (active) setItemUnits((data ?? []) as ItemUnit[]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [pageItemIds]);
 
   const loadDefaultAccounts = useCallback(async () => {
     setDefaultAccounts(await fetchDefaultAccounts());
