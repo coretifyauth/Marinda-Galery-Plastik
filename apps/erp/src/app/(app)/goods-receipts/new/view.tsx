@@ -283,6 +283,7 @@ export function NewGoodsReceiptView({ initialBillId }: { initialBillId: string }
                           baseUom={selectedItem.uom}
                           initialEntered={line.entered}
                           onEnteredChange={(entered) => updateLine(i, { entered })}
+                          allowZeroCost
                           onChange={(change) => updateLineQtyCost(i, change)}
                         />
                         <ItemDiscountInput

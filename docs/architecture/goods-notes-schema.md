@@ -138,7 +138,7 @@ transactions (tagihan AP, type=INBOUND)
 | `ap_bill_goods_pools` (baru) | 1 baris per tagihan barang: `transaction_id` (PK, FK), `amount` (> 0, nilai bagian barang = kolam awal), `created_at`, `created_by`. Immutable | `transactions` |
 | `bill_pool_releases` (baru) | Pelepasan sisa kolam: `kind` (`pembulatan` / `uang_muka`), `amount` (> 0), `journal_entry_id` (wajib), `deposit_id` (hanya `uang_muka`). Immutable. Sisa kolam turun sebesar `amount` | `transactions`, `journal_entries`, `deposits` |
 | `goods_notes` (INBOUND) | `transaction_id` jadi **wajib untuk baris INBOUND baru** (dijaga trigger saat INSERT, bukan `NOT NULL`, karena baris `deferred` lama yang sudah dibatalkan tidak punya tagihan dan tabelnya immutable). `journal_entry_id` dan `source_ref` terisi (nomor `GRN` dari penomoran dokumen `goods_receipts`). `counterparty_id` tetap (supplier = supplier tagihan) | `transactions`, `counterparties` |
-| `goods_note_lines` (INBOUND) | `unit_cost` wajib > 0. `discount_amount` per baris = diskon item + bagian diskon header yang diproratakan | — |
+| `goods_note_lines` (INBOUND) | `unit_cost` >= 0 (0 = barang gratis, sejak 0071; sebelumnya > 0). `discount_amount` per baris = diskon item + bagian diskon header yang diproratakan | — |
 | `goods_note_cancellations` | Tetap: penanda barang masuk yang dibatalkan + jurnal pembaliknya | `goods_notes`, `journal_entries` |
 | Akun baru + Default Akun `inventory.purchase_not_received` | Akun **Pembelian Belum Diterima** (aset), dipetakan lewat Default Akun | `default-account-settings-schema.md` |
 
@@ -257,6 +257,25 @@ Migration: `supabase/migrations/0070_hapus_logic_data_lama.sql`. Setelah semua d
 Tabel `replacements`, `replacement_lines`, `replacement_cancellations`, kolom `inventory_movements.replacement_line_id`, dan jenis dokumen `purchase_replacements` / `warranty_replacements` ikut dibuang (fiturnya dicabut di `0063`). Pagar awal migration menolak berjalan kalau masih ada baris di tabel-tabel itu atau barang masuk tanpa jurnal.
 
 Barang masuk yang salah satuan atau qty-nya sekarang hanya punya satu jalur: Koreksi Barang Masuk (`revise_goods_receipt`) atau Batalkan Barang Masuk.
+
+## Barang Gratis / Harga Pokok Rp0 (0071)
+
+Migration: `supabase/migrations/0071_barang_masuk_gratis.sql`. Konsep bisnis: `docs/domain/inventory.md` submodule "Barang Gratis (Harga Pokok Rp0)". ERD tidak berubah — hanya CHECK dan guard yang dilonggarkan.
+
+**Keputusan:** `avg_cost` boleh 0 di mana saja. Masalah teknisnya cuma satu: `journal_lines` menolak baris Rp0, padahal semua dokumen barang wajib punya `journal_entry_id` dan semua pembatalan membalik jurnal itu. Solusinya satu titik di `create_journal_entry`: input yang SEMUA barisnya 0 menghasilkan header tanpa baris (jurnal memo). Trigger "minimal 2 baris & seimbang" ada di `journal_lines`, jadi gak terpanggil. Alternatif yang ditolak: `journal_entry_id` nullable + cabang null di tiap pembatalan (±10 RPC, tiap jalur baru wajib ingat cabangnya).
+
+| Objek | Perubahan |
+|---|---|
+| `create_journal_entry` | Semua baris 0 (dibulatkan 2 desimal) → header saja. Sebagian 0 → tetap ditolak CHECK |
+| `consume_weighted_average`, `record_stock_opname` | Guard `avg_cost = 0` dibuang |
+| `create_goods_receipt` | Harga baris, nilai bersih baris, dan total boleh 0 (negatif tetap ditolak) |
+| `cancel_goods_receipt` | Sisa stok bernilai 0 sah; minus receh (≤ qty × 0,005 + 0,01, sisa pembulatan `avg_cost` 2 desimal) dianggap 0; minus lebih besar tetap ditolak |
+| `revise_goods_receipt` | Nilai baru tepat 0 gak dinilai ulang; akun Persediaan dari Default Akun `inventory.raw_material` kalau jurnal lama kosong |
+| CHECK | `goods_note_lines_inbound_cost_positive` dibuang; `goods_note_lines.total_cost`, `production_order_lines.total_cost`, `return_lines.total_cost` jadi >= 0; `returns.amount` boleh 0 khusus `type = 'OUTBOUND'` (retur ke supplier, nilainya = biaya stok yang keluar) |
+
+Tidak diubah karena sudah benar untuk nilai 0: `create_goods_issue`, `cancel_ar_invoice`, `void_pos_transaction`, `create_ar_return` (membagi dengan qty, bukan biaya), `create_production_order`, `create_ap_return`, `cancel_ap_return`, `grn_prorate_discount`, `reverse_journal_entry`.
+
+App: form barang masuk, koreksi, dan terima dari PO memakai `allowZeroCost`; validasi Zod/`calc.ts` hanya menolak negatif. POS membuang penanda lama `costUnknown` (stok ber-`avg_cost` 0 dulu dianggap "harga pokok belum diketahui" dan gak bisa dijual).
 
 
 ## Siapa Boleh Apa

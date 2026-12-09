@@ -329,6 +329,7 @@ export default function ReceivePurchaseOrderPage() {
                       initialBaseCost={line.unit_cost}
                       initialEntered={line.entered}
                       onEnteredChange={(entered) => updateLine(i, { entered })}
+                      allowZeroCost
                       onChange={(change) => updateLineQtyCost(i, change)}
                     />
                     <ItemDiscountInput value={line.item_discount} onChange={(v) => updateLine(i, { item_discount: v })} />

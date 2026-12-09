@@ -17,7 +17,7 @@ describe("receiptTotals", () => {
     expect(t.problems).toEqual([]);
   });
 
-  it("menandai harga 0 -- barang masuk wajib berharga", () => {
+  it("harga 0 sah -- barang gratis/bonus dari supplier", () => {
     const t = receiptTotals(
       [
         { qty: 50, unitCost: 0, itemDiscount: 0 },
@@ -26,7 +26,18 @@ describe("receiptTotals", () => {
       0
     );
     expect(t.total).toBe(100);
-    expect(t.problems.some((p) => p.includes("baris ke-1") && p.includes("lebih dari 0"))).toBe(true);
+    expect(t.problems).toEqual([]);
+  });
+
+  it("barang masuk seluruhnya gratis: total 0 tanpa masalah", () => {
+    const t = receiptTotals([{ qty: 2, unitCost: 0, itemDiscount: 0 }], 0);
+    expect(t.total).toBe(0);
+    expect(t.problems).toEqual([]);
+  });
+
+  it("menandai harga negatif", () => {
+    const t = receiptTotals([{ qty: 1, unitCost: -1, itemDiscount: 0 }], 0);
+    expect(t.problems.some((p) => p.includes("baris ke-1") && p.includes("negatif"))).toBe(true);
   });
 
   it("menandai diskon item yang melebihi nilai barisnya", () => {

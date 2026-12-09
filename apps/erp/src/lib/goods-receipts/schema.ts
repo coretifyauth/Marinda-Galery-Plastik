@@ -11,7 +11,8 @@ export const grnLineSchema = z.object({
     .refine((n) => Math.abs(n * 1000 - Math.round(n * 1000)) < 1e-6, "Qty maksimal 3 desimal"),
   unit_cost: z.coerce
     .number()
-    .positive("Harga harus lebih dari 0 -- barang masuk wajib berharga sesuai nota")
+    // 0 = barang gratis/bonus dari supplier (sesuai nota), lihat docs/domain/inventory.md
+    .nonnegative("Harga gak boleh negatif")
     .refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, "Harga maksimal 2 desimal"),
   // Diskon item (Rupiah, per baris). Diskon tambahan level dokumen = discount_amount di bawah.
   discount_amount: z.coerce.number().nonnegative("Diskon item gak boleh negatif").default(0),

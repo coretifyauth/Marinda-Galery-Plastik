@@ -284,6 +284,7 @@ export default function GoodsReceiptCorrectionPage() {
                           baseUom={selectedItem.uom}
                           initialBaseQty={line.qty_received}
                           initialBaseCost={line.unit_cost}
+                          allowZeroCost
                           onChange={(change) => updateLineQtyCost(i, change)}
                         />
                         <ItemDiscountInput value={line.item_discount} onChange={(v) => updateLine(i, { item_discount: v })} />

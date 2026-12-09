@@ -49,7 +49,7 @@ Konsep bisnisnya ada di `docs/domain/general-ledger.md` — file ini fokus ke st
 | Aturan (dari docs/domain) | Dijaga oleh |
 |---|---|
 | Setiap transaksi harus balance (total debit = total kredit) | Trigger balance-check, dijalankan pas transaksi mau selesai tersimpan (bukan per baris) |
-| Minimal 2 baris per transaksi | Trigger yang sama di atas |
+| Minimal 2 baris per transaksi | Trigger yang sama di atas. Pengecualian (0071): kalau SEMUA baris input `create_journal_entry` bernilai 0 (setelah dibulatkan 2 desimal), yang dibuat hanya header (jurnal memo Rp0, barang gratis) — trigger di `journal_lines` gak terpanggil karena gak ada baris. `reverse_journal_entry` atas jurnal memo menghasilkan jurnal memo juga. Input yang sebagian barisnya 0 tetap ditolak CHECK `debit > 0 / credit > 0` |
 | Hanya akun leaf yang boleh diposting | Trigger leaf-only, jalan tiap baris baru masuk |
 | Transaksi yang sudah tercatat tidak bisa diedit/dihapus | Dua lapis: ditolak di level akses data, ditolak lagi di level pemrosesan data — jadi meski satu lapis gagal dikonfigurasi, lapis kedua tetap menahan |
 | Header dan semua barisnya masuk bersamaan, atau tidak sama sekali | Satu RPC atomik (`create_journal_entry`) — tidak ada jalur insert header dan baris secara terpisah |

@@ -85,7 +85,7 @@ Rata-Rata Tertimbang adalah satu-satunya metode costing yang dipakai sistem — 
 **Cara Kerja**
 - **Barang masuk selalu dibuat dari tepat satu tagihan barang.** Supplier ikut dari tagihan; user mengisi nomor surat jalan, item, qty, dan **harga per item sesuai nota** (plus diskon). Stok fisik langsung bertambah dan barang bisa dijual. Gak ada barang masuk tanpa nota, gak ada harga perkiraan.
 - Jurnalnya: Debit **Persediaan**, Kredit **Pembelian Belum Diterima** (akun aset yang di-debit saat tagihan barang dibuat). Nilai barang masuk mengurangi kolam tagihan.
-- **Harga rata-rata (avg cost) langsung dihitung** (rata-rata tertimbang) dari biaya bersih barang masuk itu, termasuk untuk item yang baru pertama kali masuk. Jadi gak ada masa "avg cost nol", gak ada stok yang "belum ditagih", dan gak ada koreksi HPP lintas periode.
+- **Harga rata-rata (avg cost) langsung dihitung** (rata-rata tertimbang) dari biaya bersih barang masuk itu, termasuk untuk item yang baru pertama kali masuk. Jadi gak ada stok yang "harganya belum diketahui", gak ada stok yang "belum ditagih", dan gak ada koreksi HPP lintas periode. Avg cost Rp0 hanya berarti satu hal: barangnya memang gratis (lihat "Barang Gratis (Harga Pokok Rp0)").
 - **Satu tagihan boleh punya banyak barang masuk** (kiriman bertahap). Daftar barang masuk menampilkan tagihan asalnya, daftar tagihan menampilkan sisa kolam dan umurnya, supaya gak ada nota yang barangnya lupa dicatat.
 - **Gak ada revisi harga.** Salah item, qty, atau harga: batalkan barang masuknya lalu catat ulang dari tagihan yang sama (kolam otomatis kembali).
 - **Pembatalan barang masuk** membalik jurnal (Debit Pembelian Belum Diterima, Kredit Persediaan) dan mengurangi stok; ditolak kalau stok item itu gak cukup lagi atau barang masuknya sudah diretur.
@@ -93,7 +93,8 @@ Rata-Rata Tertimbang adalah satu-satunya metode costing yang dipakai sistem — 
 
 **Aturan Bisnis**
 - Barang masuk wajib dibuat dari satu tagihan barang aktif milik supplier yang sama; jumlah nilai bersihnya gak boleh melebihi kolam tagihan itu.
-- Harga tiap baris wajib diisi (> 0) — harga 0 atau "perkiraan" gak ada.
+- Harga tiap baris wajib diisi sesuai nota. Harga **Rp0 boleh, khusus barang gratis/bonus dari supplier** yang di nota memang tertulis Rp0 — bukan untuk harga yang belum diketahui (harga "perkiraan" tetap gak ada).
+- Barang gratis diperlakukan sebagai **potongan harga** — detailnya di submodule "Barang Gratis (Harga Pokok Rp0)" di bawah. Barang masuk yang isinya cuma barang gratis juga boleh; jurnalnya jadi jurnal memo Rp0.
 - Barang masuk gak bisa dipindah ke tagihan lain dan gak bisa dibagi ke dua tagihan; kiriman yang ditagih dua nota dicatat sebagai dua barang masuk.
 - Barang masuk yang sudah ada tidak diedit; koreksi lewat pembatalan.
 - Saldo akun Pembelian Belum Diterima = total sisa kolam semua tagihan barang aktif; saldo yang menggantung berarti ada barang yang belum datang atau sisa yang belum ditutup.
@@ -103,11 +104,41 @@ Rata-Rata Tertimbang adalah satu-satunya metode costing yang dipakai sistem — 
 - Hari ke-6 datang 40 pcs sisanya → kolam nol, avg cost tetap Rp10.000.
 - Salah ketik qty di barang masuk pertama, ketahuan besoknya, stok belum bergerak → batalkan barang masuk (kolam kembali Rp1.000.000), catat ulang yang benar.
 - Supplier hanya mengirim 80 pcs, sisanya batal → sisa kolam Rp200.000 ditutup lewat Uang Muka (kalau sudah dibayar), Koreksi Tagihan (kalau belum), atau Selisih Pembulatan (kalau receh).
+- Beli 10 dus @Rp100.000, bonus 2 dus (stok awal 0) → dicatat 2 baris: 10 dus @Rp100.000 dan 2 dus @Rp0. Persediaan naik Rp1.000.000, kolam berkurang Rp1.000.000, stok 12 dus, harga rata-rata Rp83.333/dus.
 
 **Common Mistakes**
 - Mengira barang masuk bisa dicatat dulu sebelum notanya ada — gak bisa; kalau nominal belum pasti, buat tagihan dari nominal perkiraan lalu koreksi lewat Koreksi Tagihan.
 - Menagih satu kiriman ke dua nota dengan satu barang masuk — harus dua barang masuk, masing-masing dari satu nota.
 - Menganggap diskon item di layar tersimpan sebagai master data — itu alat bantu hitung; yang tersimpan diskon per baris pada barang masuk.
+- Mengisi Rp0 karena harganya belum tahu — Rp0 hanya untuk barang yang memang gratis; harga yang belum pasti dicatat setelah notanya ada.
+
+### Barang Gratis (Harga Pokok Rp0)
+
+**Masalahnya:** supplier kadang memberi barang tanpa bayar — bonus "beli 10 gratis 1", sampel, atau hadiah promosi. Barang itu nyata di gudang dan bisa dijual, tapi biaya perolehannya memang Rp0. Sistem harus bisa mencatat, menjual, menghitung, dan mengembalikannya seperti barang lain.
+
+**Cara Kerja**
+- Barang gratis dicatat di barang masuk dengan harga **Rp0** sesuai nota. Secara akuntansi ini **potongan harga pembelian**, bukan pendapatan: gak ada laba yang diakui saat barang datang.
+- Rata-rata tertimbang mencampurnya dengan nilai Rp0. Kalau barang itu juga punya stok berbayar, harga rata-ratanya turun. Kalau seluruh stoknya gratis, harga rata-ratanya **Rp0**.
+- Saat dijual, HPP-nya ikut rata-rata: HPP kecil (atau Rp0), jadi laba kotornya besar. Di situlah untung dari bonus baru terasa — pas barangnya laku, bukan pas datang.
+- Transaksi yang nilainya Rp0 (barang masuk yang isinya cuma barang gratis, penjualan / produksi / retur / selisih opname barang yang harga rata-ratanya Rp0) tetap dicatat lengkap: stok, Kartu Stok, dokumen, dan **jurnal memo Rp0** — jurnal bernomor yang tercatat di buku besar tanpa baris debit/kredit. Jadi tiap transaksi tetap tertelusur ke jurnalnya, dan pembatalannya membuat jurnal memo pembalik.
+
+**Aturan Bisnis**
+- Rp0 hanya untuk barang yang memang gratis menurut nota/surat jalan supplier. Harga yang belum diketahui bukan Rp0 — barangnya dicatat setelah notanya ada.
+- Harga negatif gak pernah boleh.
+- Jurnal memo Rp0 cuma muncul kalau **seluruh** nilai transaksinya Rp0. Transaksi yang sebagian barisnya bernilai tetap dijurnal biasa sebesar nilainya.
+- Jurnal manual tetap wajib bernilai — jurnal memo hanya dibuat otomatis oleh transaksi barang.
+
+**Skenario**
+- Beli 10 dus @Rp100.000 + bonus 2 dus @Rp0, stok awal 0 → stok 12 dus, harga rata-rata Rp83.333/dus, Persediaan Rp1.000.000. Jual 12 dus → HPP Rp1.000.000.
+- Stok masih 5 dus @Rp100.000, besoknya datang 1 dus bonus sendirian → barang masuk bernilai Rp0 dengan jurnal memo, stok 6 dus, harga rata-rata Rp83.333/dus, Persediaan tetap Rp500.000.
+- Barang baru, datang 20 pcs sampel gratis → stok 20 pcs, harga rata-rata Rp0. Jual 5 pcs @Rp3.000 → pendapatan Rp15.000, HPP Rp0 (jurnal memo), laba kotor Rp15.000.
+- Stock opname barang yang harga rata-ratanya Rp0 kurang 2 pcs → stok turun 2, selisihnya Rp0 (jurnal memo).
+- Barang gratis itu kemudian dibeli dengan harga Rp2.000/pcs: stok 15 pcs @Rp0 + 10 pcs @Rp2.000 → harga rata-rata Rp800/pcs.
+
+**Common Mistakes**
+- Mencatat barang bonus sebagai pendapatan saat datang — bonus adalah potongan harga pembelian, untungnya diakui saat barangnya terjual.
+- Mengisi Rp0 karena harganya belum tahu — HPP barang itu jadi salah sampai dikoreksi.
+- Menganggap jurnal memo Rp0 sebagai error — itu tanda transaksinya tercatat walau nilainya nol.
 
 ### Koreksi Barang Masuk
 
@@ -123,6 +154,7 @@ Membatalkan barang masuk butuh seluruh qty-nya masih di stok. Kalau sebagian sud
 - Koreksi biasa ini hanya untuk barang masuk dari Tagihan Barang yang masih aktif.
 - Wajib ada alasan, dan nilai barunya gak boleh melebihi nilai barang tagihan yang tersedia. Kalau nota memang lebih besar, naikkan dulu lewat Koreksi Tagihan.
 - Qty baru gak boleh lebih kecil dari yang sudah diretur di tagihan itu, dan stok tercatat harus cukup untuk dikurangi sebesar selisihnya.
+- Harga koreksi boleh Rp0 untuk barang yang ternyata gratis; stok yang tersisa boleh bernilai Rp0.
 
 **Skenario**
 - Tercatat 100 pcs @Rp10.000, yang benar 80, 30 sudah terjual → stok 70 jadi 50, harga rata-rata tetap Rp10.000, HPP gak berubah, Rp200.000 kembali ke barang yang belum diterima.

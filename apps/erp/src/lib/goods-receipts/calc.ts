@@ -33,7 +33,8 @@ export function receiptTotals(lines: ReceiptCalcLine[], extraDiscount: number): 
     const gross = round2(l.qty * l.unitCost);
     subtotal += gross;
     itemDiscountTotal += l.itemDiscount;
-    if (l.unitCost <= 0) problems.push(`Harga baris ke-${i + 1} harus lebih dari 0 -- barang masuk wajib berharga sesuai nota`);
+    // Harga 0 sah: barang gratis/bonus dari supplier.
+    if (l.unitCost < 0) problems.push(`Harga baris ke-${i + 1} gak boleh negatif`);
     if (l.itemDiscount < 0) problems.push(`Diskon item baris ke-${i + 1} gak boleh negatif`);
     if (l.itemDiscount > gross + 0.005) problems.push(`Diskon item baris ke-${i + 1} melebihi nilai barisnya`);
   });

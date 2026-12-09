@@ -34,7 +34,7 @@ type Props = {
   initialEntered?: UnitCostEntered;
   onEnteredChange?: (entered: UnitCostEntered) => void;
   disabled?: boolean;
-  /** Harga 0 dianggap valid (barang masuk yang harganya belum diketahui). Default: harus > 0. */
+  /** Harga 0 dianggap valid (barang masuk: barang gratis/bonus dari supplier). Default: harus > 0. */
   allowZeroCost?: boolean;
   onChange: (change: UnitCostQtyChange | null) => void;
 };

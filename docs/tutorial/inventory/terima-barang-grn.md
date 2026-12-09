@@ -52,6 +52,6 @@ Ada tiga jalan masuk ke form yang sama: dari menu **Barang Masuk**, dari tombol 
 
 - **Mencari cara mencatat barang masuk tanpa nota** — sudah tidak ada. Buat Tagihan Barang dulu (boleh dari nominal perkiraan).
 - **Pesan "melebihi barang yang belum diterima dari nota" (atau "melebihi sisa kolam tagihan ..." dari server)** — nilai kiriman lebih besar dari barang yang belum diterima dari nota itu (mis. harga naik). Kalau nilai notanya memang lebih besar, naikkan lewat **Koreksi Tagihan**. Kalau bukan, catat dari tagihan lain atau pecah jadi dua barang masuk.
-- **Mengisi harga 0** — ditolak; barang masuk wajib berharga sesuai nota.
+- **Mengisi harga 0** — hanya untuk barang yang memang gratis/bonus dari supplier (di nota tertulis Rp0). Harga rata-rata barang itu ikut turun. Jangan isi 0 karena harganya belum tahu.
 - **Tagihan tidak muncul di daftar** — semua barangnya sudah diterima, tagihannya dibatalkan, atau supplier-nya berbeda (untuk cara dari PO, hanya tagihan supplier PO itu yang tampil).
 - **Pesan "Qty maksimal 3 desimal"** — qty lebih dari 3 desimal tidak diterima.
