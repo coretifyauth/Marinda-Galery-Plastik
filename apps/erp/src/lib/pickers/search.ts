@@ -55,6 +55,9 @@ export type CounterpartyRow = {
   contact: string | null;
   payment_term_days: number;
   archived_at: string | null;
+  /** Membership pelanggan (NULL untuk pemasok murni / Pelanggan Umum). */
+  member_number?: number | null;
+  member_username?: string | null;
 };
 
 export type CounterpartySearchOptions = {
@@ -62,7 +65,7 @@ export type CounterpartySearchOptions = {
   includeWalkIn?: boolean; // customer "Pelanggan Umum" (POS) -- default disembunyikan
 };
 
-const CP_COLUMNS = "id, name, contact, payment_term_days, archived_at";
+const CP_COLUMNS = "id, name, contact, payment_term_days, archived_at, member_number, member_username";
 
 export async function searchCounterparties(
   role: "customer" | "supplier",
@@ -81,7 +84,15 @@ export async function searchCounterparties(
     if (walkIn) q = q.neq("id", walkIn);
   }
   const term = query.trim();
-  if (term) q = q.ilike("name", `%${escapeLike(term)}%`);
+  if (term) {
+    const like = `%${escapeLike(term)}%`;
+    // Pelanggan bisa dicari lewat nama, username member, atau nomor member (angka murni / "#12").
+    const numeric = /^#?\d+$/.test(term) ? term.replace("#", "") : null;
+    q =
+      role === "customer"
+        ? q.or(`name.ilike.${like},member_username.ilike.${like}${numeric ? `,member_number.eq.${numeric}` : ""}`)
+        : q.ilike("name", like);
+  }
   const { data, error } = await q;
   if (error) throw new Error(error.message);
   return (data ?? []) as unknown as CounterpartyRow[];

@@ -38,7 +38,6 @@ import {
   Store,
   Megaphone,
   Percent,
-  Gift,
   Settings,
   Palette,
   UserCog,
@@ -103,8 +102,7 @@ const navGroups = [
     label: "Kampanye",
     icon: Megaphone,
     items: [
-      { href: "/discount-rules", label: "Aturan Diskon", icon: Percent },
-      { href: "/promo-rules", label: "Aturan Promo", icon: Gift },
+      { href: "/promotion-programs", label: "Program Harga & Diskon", icon: Percent },
     ],
   },
   {

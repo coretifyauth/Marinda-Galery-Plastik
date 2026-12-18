@@ -22,14 +22,16 @@ export default function NewCustomerPage() {
   const [name, setName] = useState("");
   const [contact, setContact] = useState("");
   const [paymentTermDays, setPaymentTermDays] = useState("7");
+  const [memberUsername, setMemberUsername] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const draft = useFormDraft(
     "customers/new",
-    { name, contact, paymentTermDays },
+    { name, contact, paymentTermDays, memberUsername },
     (d) => {
       setName(d.name);
       setContact(d.contact);
       setPaymentTermDays(d.paymentTermDays);
+      setMemberUsername(d.memberUsername ?? "");
     },
     !checkingSession
   );
@@ -64,6 +66,7 @@ export default function NewCustomerPage() {
         p_role: "customer",
         p_contact: input.contact ?? null,
         p_payment_term_days: input.payment_term_days,
+        p_member_username: input.member_username || null,
       });
       if (error) throw new Error(error.message);
       return data as string;
@@ -84,6 +87,7 @@ export default function NewCustomerPage() {
       name,
       contact: contact || undefined,
       payment_term_days: paymentTermDays,
+      member_username: memberUsername || undefined,
     });
     if (!parsed.success) {
       setFormError(parsed.error.issues[0]?.message ?? "Input gak valid");
@@ -129,6 +133,19 @@ export default function NewCustomerPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="member_username">Username Member</Label>
+                <Input
+                  id="member_username"
+                  placeholder="mis. sinar-pasar"
+                  value={memberUsername}
+                  onChange={(e) => setMemberUsername(e.target.value)}
+                />
+                <p className="text-xs text-slate-400">
+                  Opsional — pembeda kalau ada pelanggan yang namanya mirip, harus unik. Nomor member dibuat
+                  otomatis oleh sistem saat disimpan.
+                </p>
               </div>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">

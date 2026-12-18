@@ -4,9 +4,9 @@ export const soLineSchema = z.object({
   item_id: z.string().uuid("Pilih item"),
   qty_ordered: z.coerce.number().positive("Qty harus lebih dari 0"),
   unit_price: z.coerce.number().positive("Harga harus lebih dari 0"),
-  discount_rule_id: z.string().uuid().optional(),
+  /** Program Harga & Diskon yang dipakai baris ini (snapshot). Harga tetap Program sudah masuk ke unit_price. */
+  program_id: z.string().uuid().optional(),
   discount_amount: z.coerce.number().nonnegative().optional(),
-  bundle_promo_rule_id: z.string().uuid().optional(),
 });
 
 export const createSalesOrderSchema = z.object({
@@ -33,6 +33,8 @@ export type SalesOrderLine = {
   item_id: string;
   qty_ordered: number;
   unit_price: number;
+  /** Program yang dipilih saat SO dibuat (snapshot). */
+  promotion_program_id?: string | null;
   items: { name: string; uom: string };
   goods_note_lines: GoodsNoteLineQty[];
 };

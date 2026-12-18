@@ -21,13 +21,14 @@ export default function EditCustomerPage() {
   const [editName, setEditName] = useState("");
   const [editContact, setEditContact] = useState("");
   const [editPaymentTermDays, setEditPaymentTermDays] = useState("");
+  const [editMemberUsername, setEditMemberUsername] = useState("");
   const [editError, setEditError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     const { data: cust, error: custErr } = await supabase
       .from("counterparties")
-      .select("id, name, contact, payment_term_days, archived_at")
+      .select("id, name, contact, payment_term_days, archived_at, member_number, member_username")
       .eq("id", id)
       .single();
     if (custErr) {
@@ -40,6 +41,7 @@ export default function EditCustomerPage() {
     setEditName(c.name);
     setEditContact(c.contact ?? "");
     setEditPaymentTermDays(String(c.payment_term_days));
+    setEditMemberUsername(c.member_username ?? "");
   }, [id]);
 
   useEffect(() => {
@@ -64,6 +66,7 @@ export default function EditCustomerPage() {
       name: editName,
       contact: editContact || undefined,
       payment_term_days: editPaymentTermDays,
+      member_username: editMemberUsername || undefined,
     });
     if (!parsed.success) {
       setEditError(parsed.error.issues[0]?.message ?? "Input gak valid");
@@ -76,6 +79,7 @@ export default function EditCustomerPage() {
         name: parsed.data.name,
         contact: parsed.data.contact ?? null,
         payment_term_days: parsed.data.payment_term_days,
+        member_username: parsed.data.member_username || null,
       })
       .eq("id", id);
     setSaving(false);
@@ -110,6 +114,18 @@ export default function EditCustomerPage() {
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="edit_name">Nama</Label>
                 <Input id="edit_name" autoFocus value={editName} onChange={(e) => setEditName(e.target.value)} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit_member_username">Username Member</Label>
+                <Input
+                  id="edit_member_username"
+                  value={editMemberUsername}
+                  onChange={(e) => setEditMemberUsername(e.target.value)}
+                />
+                <p className="text-xs text-slate-400">
+                  {customer.member_number != null ? `Nomor member #${customer.member_number} (tetap, tidak bisa diubah). ` : ""}
+                  Username harus unik, boleh diubah kapan saja.
+                </p>
               </div>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">

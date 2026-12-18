@@ -26,16 +26,8 @@ import { LoadingScreen } from "@/components/ui/loading-screen";
 import { QtyByUnitField } from "@/components/ui/qty-by-unit-field";
 import { ItemUnitsHint } from "@/components/ui/item-units-hint";
 import { useItemUnitsForItems } from "@/lib/item-units/queries";
-import {
-  fetchActiveItemDiscountRules,
-  resolveLineItemDiscounts,
-  type ItemDiscountRule,
-} from "@/lib/promotion-item-discount-rules/schema";
-import {
-  fetchActiveBundlePromoRules,
-  resolveBundlePromoDiscounts,
-  type BundlePromoRule,
-} from "@/lib/promotion-bundle-rules/schema";
+import { fetchProgramsByIds } from "@/lib/promotion-programs/schema";
+import { programDiscount, type Program } from "@/lib/promotion-programs/resolve";
 
 type FulfillLineInput = {
   order_line_id: string;
@@ -46,6 +38,8 @@ type FulfillLineInput = {
   qty_remaining: number;
   qty_issued: string;
   unit_price: number;
+  /** Program yang dipilih saat SO dibuat (snapshot di baris SO) -- dipakai apa adanya, gak dicari ulang. */
+  program_id: string | null;
 };
 
 type SoLineWithCategory = SalesOrder["order_lines"][number] & {
@@ -64,8 +58,7 @@ export default function FulfillSalesOrderPage() {
   const [defaultAccounts, setDefaultAccounts] = useState<Record<string, ResolvedAccount>>({});
   const [fulfillLines, setFulfillLines] = useState<FulfillLineInput[]>([]);
   const { data: itemUnits = [] } = useItemUnitsForItems(fulfillLines.map((l) => l.item_id));
-  const [discountRules, setDiscountRules] = useState<ItemDiscountRule[]>([]);
-  const [bundleRules, setBundleRules] = useState<BundlePromoRule[]>([]);
+  const [soPrograms, setSoPrograms] = useState<Program[]>([]);
   const [extraLines, setExtraLines] = useState<ChargeLineInput[]>([]);
   const [chargeTypes, setChargeTypes] = useState<ChargeCategoryWithAccount[]>([]);
   const [taxSettings, setTaxSettings] = useState<TaxSettings | null>(null);
@@ -77,7 +70,7 @@ export default function FulfillSalesOrderPage() {
     const { data: soData, error: soErr } = await supabase
       .from("orders")
       .select(
-        "id, counterparty_id, order_date, expected_date, source_ref, created_at, cancelled_at, counterparties(name), order_lines(id, item_id, qty_ordered, unit_price, items(name, uom, category_id), goods_note_lines(qty, goods_notes(transactions(status))))"
+        "id, counterparty_id, order_date, expected_date, source_ref, created_at, cancelled_at, counterparties(name), order_lines(id, item_id, qty_ordered, unit_price, promotion_program_id, items(name, uom, category_id), goods_note_lines(qty, goods_notes(transactions(status))))"
       )
       .eq("id", id)
       .eq("direction", "SALE")
@@ -102,9 +95,13 @@ export default function FulfillSalesOrderPage() {
             qty_remaining: remaining,
             qty_issued: String(remaining),
             unit_price: l.unit_price,
+            program_id: l.promotion_program_id ?? null,
           };
         })
     );
+    // Program yang disepakati saat order tetap berlaku walau sudah kedaluwarsa/diarsipkan -- ambil per id.
+    const programIds = [...new Set((typedSo.order_lines as SoLineWithCategory[]).map((l) => l.promotion_program_id).filter((v): v is string => !!v))];
+    setSoPrograms(await fetchProgramsByIds(programIds));
     setLoadError(null);
   }, [id]);
 
@@ -125,8 +122,6 @@ export default function FulfillSalesOrderPage() {
           .order("name")
           .then(({ data }) => setChargeTypes((data ?? []) as unknown as ChargeCategoryWithAccount[])),
         fetchTaxSettings().then(setTaxSettings),
-        fetchActiveItemDiscountRules().then(setDiscountRules),
-        fetchActiveBundlePromoRules().then(setBundleRules),
       ]);
       if (active) setCheckingSession(false);
     });
@@ -144,40 +139,25 @@ export default function FulfillSalesOrderPage() {
     );
   }
 
-  // Bundle promo (Beli N Gratis X) butuh lihat SEMUA baris yang dikirim sekaligus -- derived
-  // tiap render, digabung ke discountAmount per-item yang udah ada.
-  const bundleResolved = resolveBundlePromoDiscounts(
-    fulfillLines.map((l) => ({ item_id: l.item_id, qty: Number(l.qty_issued) || 0, unit_price: l.unit_price })),
-    bundleRules
-  );
-  // Diskon barang: syarat minimal qty dicek ke TOTAL qty yang DIPESAN di SO (satuan dasar, semua
-  // baris SO barang itu), sementara diskon dihitung ke qty yang dikirim -- SO 12 dos dikirim 6+6
-  // tetap dapat diskon ">=10 dos" di kedua pengiriman, dan gak bisa diakali dengan memecah pengiriman.
-  // (Bundle sengaja tetap dihitung per pengiriman -- jatah hadiahnya gak dilacak antar pengiriman.)
+  // Diskon Program: Program-nya sudah tercatat di baris SO (harga tetap sudah masuk ke unit_price SO;
+  // Program diskon dihitung ulang di sini ke qty yang DIKIRIM). Syarat minimal qty dicek ke TOTAL qty
+  // yang DIPESAN di SO (satuan dasar, semua baris SO barang itu) -- SO 12 dos dikirim 6+6 tetap dapat
+  // diskon ">=10 dos" di kedua pengiriman, dan gak bisa diakali dengan memecah pengiriman.
   const orderedTotals = new Map<string, number>();
   for (const ol of so?.order_lines ?? []) {
     orderedTotals.set(ol.item_id, (orderedTotals.get(ol.item_id) ?? 0) + Number(ol.qty_ordered));
   }
-  const itemDiscounts = resolveLineItemDiscounts(
-    fulfillLines.map((l) => {
-      const qty = Number(l.qty_issued) || 0;
-      return { item_id: l.item_id, category_id: l.category_id, baseQty: qty, amount: qty * l.unit_price };
-    }),
-    discountRules,
-    orderedTotals
-  );
-  const linesWithBundle = fulfillLines.map((l, i) => {
-    const bundle = bundleResolved.get(i);
-    const itemDiscount = itemDiscounts[i];
+  const linesWithBundle = fulfillLines.map((l) => {
     const qty = Number(l.qty_issued) || 0;
-    const combinedDiscount = Math.min((itemDiscount?.discount_amount ?? 0) + (bundle?.discount_amount ?? 0), qty * l.unit_price);
-    return {
-      ...l,
-      discountRuleId: itemDiscount?.discount_rule_id ?? null,
-      discountAmount: itemDiscount?.discount_amount ?? 0,
-      bundlePromoRuleId: bundle?.bundle_promo_rule_id ?? null,
-      combinedDiscount,
-    };
+    const program = l.program_id ? soPrograms.find((p) => p.id === l.program_id) : undefined;
+    const combinedDiscount = program
+      ? programDiscount(
+          program,
+          { item_id: l.item_id, category_id: l.category_id, unit_id: null, factor: 1, baseQty: qty, basePrice: l.unit_price },
+          orderedTotals.get(l.item_id) ?? qty
+        )
+      : 0;
+    return { ...l, programName: program?.name ?? null, combinedDiscount };
   });
 
   const grossAmount = fulfillLines.reduce((sum, l) => {
@@ -211,9 +191,7 @@ export default function FulfillSalesOrderPage() {
         item_id: l.item_id,
         qty_issued: l.qty_issued,
         order_line_id: l.order_line_id,
-        discount_rule_id: l.discountRuleId ?? undefined,
         discount_amount: l.combinedDiscount,
-        bundle_promo_rule_id: l.bundlePromoRuleId ?? undefined,
       })),
       apply_tax: applyTax,
     });
@@ -331,10 +309,10 @@ export default function FulfillSalesOrderPage() {
                   <div className="flex flex-col justify-center">
                     <span className="text-sm text-slate-700">{line.item_label}</span>
                     <ItemUnitsHint baseUom={line.uom} units={itemUnits.filter((u) => u.item_id === line.item_id)} />
-                    {line.combinedDiscount > 0 && (
+                    {line.programName && (
                       <span className="text-xs text-emerald-600">
-                        {line.bundlePromoRuleId ? "Beli N Gratis X" : "Diskon otomatis"}: -Rp
-                        {line.combinedDiscount.toLocaleString("id-ID")}
+                        {line.programName}
+                        {line.combinedDiscount > 0 ? `: diskon -Rp${line.combinedDiscount.toLocaleString("id-ID")}` : " (harga khusus)"}
                       </span>
                     )}
                   </div>

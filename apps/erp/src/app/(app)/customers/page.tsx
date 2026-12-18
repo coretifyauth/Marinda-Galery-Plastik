@@ -107,21 +107,25 @@ export default function CustomersPage() {
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase text-slate-500">
+              <th className="px-4 py-2">No. Member</th>
               <th className="px-4 py-2">Nama</th>
+              <th className="px-4 py-2">Username</th>
               <th className="px-4 py-2">Kontak</th>
               <th className="px-4 py-2">Termin (hari)</th>
               <th className="px-4 py-2">Status</th>
             </tr>
             <tr className="border-b border-slate-200 bg-slate-50/50">
+              <th className="px-4 py-1.5" />
               <th className="px-4 py-1.5">
                 <input
                   type="text"
-                  placeholder="Cari nama..."
+                  placeholder="Cari nama / username / no. member..."
                   value={nameSearchInput}
                   onChange={(e) => setNameSearchInput(e.target.value)}
                   className={compactFilterInputClass}
                 />
               </th>
+              <th className="px-4 py-1.5" />
               <th className="px-4 py-1.5">
                 <input
                   type="text"
@@ -153,7 +157,9 @@ export default function CustomersPage() {
                 className="cursor-pointer border-b border-slate-100 hover:bg-slate-50"
                 onClick={() => router.push(`/customers/${c.id}`)}
               >
+                <td className="px-4 py-2 font-mono text-slate-600">{c.member_number != null ? `#${c.member_number}` : "-"}</td>
                 <td className="px-4 py-2 font-medium text-black">{c.name}</td>
+                <td className="px-4 py-2">{c.member_username ?? "-"}</td>
                 <td className="px-4 py-2">{c.contact ?? "-"}</td>
                 <td className="px-4 py-2">{c.payment_term_days}</td>
                 <td className="px-4 py-2">
@@ -169,7 +175,7 @@ export default function CustomersPage() {
             ))}
             {customers.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-4 py-6 text-center text-slate-400">
+                <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
                   {customersQuery.isLoading ? <InlineSpinner /> : "Belum ada pelanggan."}
                 </td>
               </tr>

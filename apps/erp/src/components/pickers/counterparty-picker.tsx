@@ -49,7 +49,8 @@ export function CounterpartyPicker({
     async (q: string) =>
       (await searchCounterparties(role, q, { includeArchived, includeWalkIn })).map((c) => ({
         value: c.id,
-        label: c.name,
+        // username member membedakan pelanggan yang namanya mirip
+        label: c.member_username ? `${c.name} (${c.member_username})` : c.name,
       })),
     [role, includeArchived, includeWalkIn]
   );

@@ -17,7 +17,7 @@ export type CustomerFilters = {
 // 0059) -- filter role via inner join ke counterparty_type_mapping, biar supplier-only gak
 // ikut nongol di sini.
 const SELECT_COLUMNS =
-  "id, name, contact, payment_term_days, archived_at, counterparty_type_mapping!inner(role)";
+  "id, name, contact, payment_term_days, archived_at, member_number, member_username, counterparty_type_mapping!inner(role)";
 
 export async function fetchCustomers(
   filters: CustomerFilters
@@ -33,7 +33,13 @@ export async function fetchCustomers(
     .range(from, to);
 
   const nameTerm = filters.nameSearch.trim();
-  if (nameTerm) query = query.ilike("name", `%${nameTerm}%`);
+  if (nameTerm) {
+    // kolom "Nama" mencari nama, username member, atau nomor member
+    const numeric = /^#?\d+$/.test(nameTerm) ? nameTerm.replace("#", "") : null;
+    query = query.or(
+      `name.ilike.%${nameTerm}%,member_username.ilike.%${nameTerm}%${numeric ? `,member_number.eq.${numeric}` : ""}`
+    );
+  }
 
   const contactTerm = filters.contactSearch.trim();
   if (contactTerm) query = query.ilike("contact", `%${contactTerm}%`);

@@ -15,16 +15,10 @@ import { DraftNotice } from "@/components/ui/draft-notice";
 import { useFormDraft } from "@/lib/form-draft/use-form-draft";
 import { UomPriceQtyInput, type UomPriceEntered, type UomQtyChange } from "@/components/ui/uom-price-qty-input";
 import { LoadingScreen } from "@/components/ui/loading-screen";
-import {
-  fetchActiveItemDiscountRules,
-  resolveLineItemDiscounts,
-  type ItemDiscountRule,
-} from "@/lib/promotion-item-discount-rules/schema";
-import {
-  fetchActiveBundlePromoRules,
-  resolveBundlePromoDiscounts,
-  type BundlePromoRule,
-} from "@/lib/promotion-bundle-rules/schema";
+import { fetchActivePrograms } from "@/lib/promotion-programs/schema";
+import { resolveLinePrograms, type Program, type ProgramChoice, type ProgramLine } from "@/lib/promotion-programs/resolve";
+import { ProgramSelect } from "@/components/promotion-programs/program-select";
+import { todayLocal } from "@/lib/dates";
 import { ItemPicker } from "@/components/pickers/item-picker";
 import { useItemCache } from "@/lib/pickers/use-item-cache";
 import { CounterpartyPicker } from "@/components/pickers/counterparty-picker";
@@ -34,6 +28,8 @@ type LineInput = {
   qty_ordered: string;
   unit_price: string;
   entered?: UomPriceEntered;
+  /** undefined = otomatis (Program termurah), null = harga normal, string = Program pilihan user. */
+  programChoice?: ProgramChoice;
 };
 
 function emptyLine(): LineInput {
@@ -44,8 +40,7 @@ export default function NewSalesOrderPage() {
   const router = useRouter();
   const [checkingSession, setCheckingSession] = useState(true);
   const { items, itemUnits, remember } = useItemCache();
-  const [discountRules, setDiscountRules] = useState<ItemDiscountRule[]>([]);
-  const [bundleRules, setBundleRules] = useState<BundlePromoRule[]>([]);
+  const [programs, setPrograms] = useState<Program[]>([]);
   const [roles, setRoles] = useState<string[]>([]);
 
   const [customerId, setCustomerId] = useState("");
@@ -78,10 +73,7 @@ export default function NewSalesOrderPage() {
         .eq("user_id", session.user.id);
       if (!active) return;
       setRoles(((roleRows ?? []) as { role_name: string }[]).map((r) => r.role_name));
-      await Promise.all([
-        fetchActiveItemDiscountRules().then(setDiscountRules),
-        fetchActiveBundlePromoRules().then(setBundleRules),
-      ]);
+      await fetchActivePrograms().then(setPrograms);
       if (active) setCheckingSession(false);
     });
     return () => {
@@ -132,41 +124,40 @@ export default function NewSalesOrderPage() {
     setLines((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== index) : prev));
   }
 
-  // Bundle promo (Beli N Gratis X) butuh lihat SEMUA baris sekaligus -- derived tiap render,
-  // digabung ke discountAmount per-item yang udah ada (dibatasi gak lebih dari nilai baris itu).
-  const bundleResolved = resolveBundlePromoDiscounts(
-    lines.map((l) => ({
+  // Program Harga & Diskon: derived tiap render. Default = Program termurah buat pelanggan; user boleh
+  // ganti per baris. qty_ordered/unit_price di state sudah satuan dasar (harga normal).
+  const programLines: (ProgramLine | null)[] = lines.map((l) => {
+    const baseQty = parseFloat(l.qty_ordered) || 0;
+    if (!l.item_id || !(baseQty > 0)) return null;
+    const unit = itemUnits.find((u) => u.id === l.entered?.unitId);
+    return {
       item_id: l.item_id,
-      qty: parseFloat(l.qty_ordered) || 0,
-      unit_price: parseFloat(l.unit_price) || 0,
-    })),
-    bundleRules
-  );
-  // Diskon barang (termasuk syarat minimal qty) derived: syarat dicek ke TOTAL qty satuan dasar
-  // barang itu lintas semua baris. qty_ordered/unit_price di state sudah satuan dasar.
-  const itemDiscounts = resolveLineItemDiscounts(
-    lines.map((l) => {
-      const baseQty = parseFloat(l.qty_ordered) || 0;
-      return {
-        item_id: l.item_id,
-        category_id: items.find((it) => it.id === l.item_id)?.category_id ?? null,
-        baseQty,
-        amount: baseQty * (parseFloat(l.unit_price) || 0),
-      };
-    }),
-    discountRules
+      category_id: items.find((it) => it.id === l.item_id)?.category_id ?? null,
+      unit_id: unit?.id ?? null,
+      factor: unit?.conversion_factor ?? 1,
+      baseQty,
+      basePrice: parseFloat(l.unit_price) || 0,
+    };
+  });
+  const resolvedPrograms = resolveLinePrograms(
+    programLines,
+    programs,
+    customerId || null,
+    soDate || todayLocal(),
+    lines.map((l) => l.programChoice)
   );
   const linesWithBundle = lines.map((l, i) => {
-    const bundle = bundleResolved.get(i);
-    const itemDiscount = itemDiscounts[i];
+    const chosen = resolvedPrograms[i].chosen;
     const gross = (parseFloat(l.qty_ordered) || 0) * (parseFloat(l.unit_price) || 0);
-    const combinedDiscount = Math.min((itemDiscount?.discount_amount ?? 0) + (bundle?.discount_amount ?? 0), gross);
+    const net = chosen ? chosen.net : gross;
     return {
       ...l,
-      discountRuleId: itemDiscount?.discount_rule_id ?? null,
-      discountAmount: itemDiscount?.discount_amount ?? 0,
-      bundlePromoRuleId: bundle?.bundle_promo_rule_id ?? null,
-      combinedDiscount,
+      resolved: resolvedPrograms[i],
+      programId: chosen?.program_id ?? null,
+      // unit_price yang dikirim: harga tetap Program (per satuan dasar) kalau ada, kalau tidak harga normal
+      sendUnitPrice: chosen ? chosen.unitPrice : parseFloat(l.unit_price) || 0,
+      combinedDiscount: Math.max(gross - net, 0),
+      sendDiscount: chosen?.discountAmount ?? 0,
     };
   });
 
@@ -188,10 +179,9 @@ export default function NewSalesOrderPage() {
       lines: linesWithBundle.map((l) => ({
         item_id: l.item_id,
         qty_ordered: l.qty_ordered,
-        unit_price: l.unit_price,
-        discount_rule_id: l.discountRuleId ?? undefined,
-        discount_amount: l.combinedDiscount,
-        bundle_promo_rule_id: l.bundlePromoRuleId ?? undefined,
+        unit_price: String(l.sendUnitPrice),
+        program_id: l.programId ?? undefined,
+        discount_amount: l.sendDiscount,
       })),
     });
     if (!parsed.success) {
@@ -268,7 +258,7 @@ export default function NewSalesOrderPage() {
                   <div key={i} className="grid grid-cols-[1fr_minmax(14rem,auto)_2.5rem] gap-2">
                     <ItemPicker
                       value={line.item_id}
-                      onChange={(id) => updateLine(i, { item_id: id, qty_ordered: "", unit_price: "", entered: undefined })}
+                      onChange={(id) => updateLine(i, { item_id: id, qty_ordered: "", unit_price: "", entered: undefined, programChoice: undefined })}
                       onResolve={remember}
                       sellableOnly
                     />
@@ -281,12 +271,11 @@ export default function NewSalesOrderPage() {
                           onEnteredChange={(entered) => setLines((prev) => prev.map((l, idx) => (idx === i ? { ...l, entered } : l)))}
                           onChange={(change) => updateLineQty(i, line.item_id, change)}
                         />
-                        {line.combinedDiscount > 0 && (
-                          <span className="text-xs text-emerald-600">
-                            {line.bundlePromoRuleId ? "Beli N Gratis X" : "Diskon otomatis"}: -Rp
-                            {line.combinedDiscount.toLocaleString("id-ID")}
-                          </span>
-                        )}
+                        <ProgramSelect
+                          resolved={line.resolved}
+                          choice={line.programChoice}
+                          onChange={(programChoice) => updateLine(i, { programChoice })}
+                        />
                       </div>
                     ) : (
                       <span className="flex items-center text-xs text-slate-400">

@@ -16,6 +16,9 @@ export type Customer = {
   id: string;
   name: string;
   contact: string | null;
+  /** Membership. Opsional: cache offline lama belum punya field ini. */
+  member_number?: number | null;
+  member_username?: string | null;
 };
 
 export type ChargeType = {
@@ -42,6 +45,8 @@ export type ItemRow = {
   barcode?: string | null;
   item_units:
     | {
+        /** Opsional: cache offline lama belum menyimpan id satuan (dibutuhkan untuk mencocokkan harga tetap Program). */
+        id?: string;
         unit_label: string;
         conversion_factor: number;
         price: number | null;

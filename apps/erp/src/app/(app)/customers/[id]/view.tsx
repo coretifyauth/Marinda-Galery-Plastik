@@ -47,7 +47,7 @@ export function CustomerDetailView({ id }: { id: string }) {
     ] = await Promise.all([
       supabase
         .from("counterparties")
-        .select("id, name, contact, payment_term_days, archived_at, created_by, created_at")
+        .select("id, name, contact, payment_term_days, archived_at, member_number, member_username, created_by, created_at")
         .eq("id", id)
         .single(),
       supabase
@@ -156,6 +156,8 @@ export function CustomerDetailView({ id }: { id: string }) {
       title: "Informasi Pelanggan",
       rows: [
         { label: "Nama", value: customer.name },
+        { label: "No. Member", value: customer.member_number != null ? `#${customer.member_number}` : "-" },
+        { label: "Username Member", value: customer.member_username ?? "-" },
         { label: "Kontak", value: customer.contact ?? "-" },
         { label: "Termin", value: `net-${customer.payment_term_days}` },
         {

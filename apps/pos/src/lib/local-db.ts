@@ -26,7 +26,8 @@ export type OutboxSalePayload = {
   p_payment_method?: "TUNAI" | "BANK";
   p_cash_tendered?: number | null;
   p_change_given?: number | null;
-  p_lines: { item_id: string; qty_sold: number; unit_price: number }[];
+  /** program_id: Program Harga & Diskon yang dipakai baris ini (opsional; row outbox lama tidak punya). */
+  p_lines: { item_id: string; qty_sold: number; unit_price: number; program_id?: string | null }[];
 };
 
 // Data siap-pakai buat nyusun SaleHistoryItem (riwayat) & ReceiptData (struk) tanpa

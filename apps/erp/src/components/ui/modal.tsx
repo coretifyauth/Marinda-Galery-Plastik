@@ -33,7 +33,7 @@ export function Modal({
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
-      className={`fixed top-1/2 left-1/2 m-0 w-full ${maxWidth} -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-200 bg-white p-0 shadow-lg backdrop:bg-slate-900/40`}
+      className={`fixed top-1/2 left-1/2 m-0 w-full overflow-visible ${maxWidth} -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-200 bg-white p-0 shadow-lg backdrop:bg-slate-900/40`}
     >
       <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
         <h2 className="font-semibold text-black">{title}</h2>

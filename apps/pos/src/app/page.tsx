@@ -17,9 +17,8 @@ import { todayLocal } from "@/lib/dates";
 import { isLikelyNetworkError, probeSupabase, useOnlineStatus } from "@/lib/online-status";
 import { syncOutbox } from "@/lib/offline-sync";
 import { useLiveQuery } from "dexie-react-hooks";
-import { fetchActiveItemDiscountRules } from "@/lib/promotion-item-discount-rules";
-import { fetchActiveBundlePromoRules } from "@/lib/promotion-bundle-rules";
-import { previewCartDiscounts } from "@/lib/cart-discount";
+import { fetchActivePrograms, type ProgramChoice } from "@/lib/promotion-programs";
+import { cartLineKey, previewCartPrograms } from "@/lib/cart-programs";
 import { bankCharge, defaultChangeGiven, DEFAULT_ROUNDING_UNITS, settleCash, type RoundingUnits } from "@/lib/cash-rounding";
 import {
   addUnitToCart,
@@ -103,7 +102,7 @@ async function fetchItemRows(): Promise<ItemRow[]> {
     const { data, error } = await supabase
       .from("items")
       .select(
-        "id, name, uom, category_id, barcode, item_units(unit_label, conversion_factor, price, is_base, barcode, is_default_sale), inventory_balances(qty_on_hand)"
+        "id, name, uom, category_id, barcode, item_units(id, unit_label, conversion_factor, price, is_base, barcode, is_default_sale), inventory_balances(qty_on_hand)"
       )
       .is("archived_at", null)
       .order("name");
@@ -148,7 +147,7 @@ async function fetchCustomers(): Promise<Customer[]> {
   try {
     const { data, error } = await supabase
       .from("counterparties")
-      .select("id, name, contact, counterparty_type_mapping!inner(role)")
+      .select("id, name, contact, member_number, member_username, counterparty_type_mapping!inner(role)")
       .eq("counterparty_type_mapping.role", "customer")
       .is("archived_at", null)
       .order("name");
@@ -551,6 +550,9 @@ export default function CheckoutPage() {
   // Ref: docs/domain/pos.md submodule "Diskon Manual Kasir". Direset tiap keranjang kosong
   // (lihat commitCart) biar gak kebawa ke pelanggan berikutnya.
   const [manualDiscount, setManualDiscount] = useState("");
+  // Pilihan Program per baris keranjang (kunci = item|satuan): undefined = otomatis (termurah buat
+  // pelanggan), null = harga normal, string = Program pilihan kasir. Direset tiap keranjang kosong.
+  const [programChoices, setProgramChoices] = useState<Record<string, ProgramChoice>>({});
   // null = ikut default tax_settings.is_active; true/false = kasir override manual
   // buat transaksi ini doang (reset ke null lagi abis checkout sukses).
   const [taxOverride, setTaxOverride] = useState<boolean | null>(null);
@@ -640,21 +642,13 @@ export default function CheckoutPage() {
     enabled: !checkingSession && !!chargeTypesQuery.data,
     staleTime: 10_000,
   });
-  // Diskon otomatis (Diskon Penjualan + Beli N Gratis X) -- query ini PREVIEW doang buat
-  // tampilan kembalian sebelum checkout; nilai otoritatif yang beneran dijurnal dihitung
-  // ULANG server-side di dalam create_pos_sale (lihat
-  // promotion-item-discount-rules.ts/promotion-bundle-rules.ts).
-  const discountRulesQuery = useQuery({
-    queryKey: ["promotion_item_discount_rules"],
-    queryFn: fetchActiveItemDiscountRules,
+  // Program Harga & Diskon -- query ini PREVIEW doang buat tampilan sebelum checkout; diskon yang
+  // beneran dijurnal dihitung ULANG server-side di dalam create_pos_sale (lihat lib/promotion-programs.ts).
+  const programsQuery = useQuery({
+    queryKey: ["promotion_programs"],
+    queryFn: fetchActivePrograms,
     enabled: !checkingSession,
-    staleTime: 10 * 60_000,
-  });
-  const bundleRulesQuery = useQuery({
-    queryKey: ["promotion_bundle_rules"],
-    queryFn: fetchActiveBundlePromoRules,
-    enabled: !checkingSession,
-    staleTime: 10 * 60_000,
+    staleTime: 5 * 60_000,
   });
 
   const catalog = useMemo(() => mapItemRowsToCatalog(itemsQuery.data ?? []), [itemsQuery.data]);
@@ -683,24 +677,25 @@ export default function CheckoutPage() {
     [cart]
   );
 
-  // Preview diskon (Diskon Penjualan + Beli N Gratis X) -- cart-wide, sama pola sisi admin
-  // (apps/erp). item.category_id diambil dari katalog yang udah di-fetch, bukan query baru.
-  // Logika di lib/cart-discount.ts -- resolver dipanggil dengan qty/harga SATUAN DASAR (sama
-  // seperti yang dikirim ke create_pos_sale), bukan qty satuan baris keranjang.
-  const cartWithDiscount = useMemo(
+  // Preview Program (harga tetap + diskon) -- cart-wide: default Program termurah buat pelanggan yang
+  // dipilih, kasir boleh ganti per baris. Logika di lib/cart-programs.ts -- resolver dipanggil dengan
+  // qty/harga SATUAN DASAR (sama seperti yang dikirim ke create_pos_sale), bukan satuan baris keranjang.
+  const cartWithPrograms = useMemo(
     () =>
-      previewCartDiscounts(
+      previewCartPrograms(
         cart,
-        new Map((itemsQuery.data ?? []).map((it) => [it.id, it.category_id])),
-        discountRulesQuery.data ?? [],
-        bundleRulesQuery.data ?? []
+        itemsQuery.data ?? [],
+        programsQuery.data ?? [],
+        customerId || null,
+        saleDateOverride ?? todayLocal(),
+        programChoices
       ),
-    [cart, discountRulesQuery.data, bundleRulesQuery.data, itemsQuery.data]
+    [cart, programsQuery.data, itemsQuery.data, customerId, saleDateOverride, programChoices]
   );
 
   const totalDiscountPreview = useMemo(
-    () => cartWithDiscount.reduce((sum, l) => sum + l.combinedDiscount, 0),
-    [cartWithDiscount]
+    () => cartWithPrograms.reduce((sum, l) => sum + l.savings, 0),
+    [cartWithPrograms]
   );
 
   const itemTotalAfterAutoDiscount = grossItemTotal - totalDiscountPreview;
@@ -760,7 +755,10 @@ export default function CheckoutPage() {
   const commitCart = useCallback((next: CartLine[]) => {
     cartRef.current = next;
     setCart(next);
-    if (next.length === 0) setManualDiscount("");
+    if (next.length === 0) {
+      setManualDiscount("");
+      setProgramChoices({});
+    }
   }, []);
 
   // Semua operasi keranjang (lib/scan.ts) mengecek stok GABUNGAN per barang di satuan dasar,
@@ -871,10 +869,13 @@ export default function CheckoutPage() {
         // nya dalam satuan bukan-dasar (dari scan) dikonversi di sini, tepat sebelum
         // manggil RPC. unit_price base = harga satuan jual dibagi faktor konversi,
         // biar qty_base x unit_price_base tetap = total harga satuan jual asli.
-        p_lines: cart.map((l) => ({
+        // unit_price = harga tetap Program (per satuan dasar) kalau ada, kalau tidak harga normal;
+        // diskon Program dihitung ulang server dari program_id.
+        p_lines: cartWithPrograms.map((l) => ({
           item_id: l.item_id,
           qty_sold: l.qty_sold * l.conversion_factor,
-          unit_price: l.unit_price / l.conversion_factor,
+          unit_price: l.baseUnitPrice,
+          program_id: l.programId,
         })),
       };
 
@@ -891,10 +892,10 @@ export default function CheckoutPage() {
         cashTendered: isCash ? tenderedNum : null,
         changeGiven: changeNum,
         roundingAmount,
-        lines: cart.map((l) => {
+        lines: cartWithPrograms.map((l) => {
           const baseUom = catalog.find((c) => c.id === l.item_id)?.uom ?? l.unit_label;
           const qty = l.qty_sold * l.conversion_factor;
-          const unitPrice = l.unit_price / l.conversion_factor;
+          const unitPrice = l.baseUnitPrice;
           return { name: l.name, uom: baseUom, qty, unitPrice, amount: qty * unitPrice };
         }),
         extraTotal,
@@ -995,6 +996,7 @@ export default function CheckoutPage() {
       });
 
       commitCart([]);
+      setProgramChoices({});
       setCustomerId("");
       setSaleDateOverride(null);
       setExtraLines([]);
@@ -1439,7 +1441,7 @@ export default function CheckoutPage() {
         <h2 className="mb-3 shrink-0 font-semibold">Keranjang</h2>
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
           {cart.length === 0 && <div className="text-sm text-slate-400">Belum ada item.</div>}
-          {cartWithDiscount.map((line) => (
+          {cartWithPrograms.map((line) => (
             <div
               key={`${line.item_id}-${line.unit_label}`}
               className="flex items-center justify-between gap-3 rounded-md border border-slate-100 px-2 py-2.5 text-sm"
@@ -1470,10 +1472,30 @@ export default function CheckoutPage() {
                   Rp{line.unit_price.toLocaleString("id-ID")} × {line.qty_sold} = Rp
                   {(line.unit_price * line.qty_sold).toLocaleString("id-ID")}
                 </div>
-                {line.combinedDiscount > 0 && (
+                {line.resolved.candidates.length > 0 && (
+                  <select
+                    value={programChoices[cartLineKey(line)] === undefined ? "__auto__" : (programChoices[cartLineKey(line)] ?? "__normal__")}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setProgramChoices((prev) => ({ ...prev, [cartLineKey(line)]: v === "__auto__" ? undefined : v === "__normal__" ? null : v }));
+                    }}
+                    aria-label={`Program harga ${line.name}`}
+                    className="mt-1 w-full rounded border border-slate-300 bg-white px-1 py-0.5 text-xs"
+                  >
+                    <option value="__auto__">Otomatis (termurah): {line.resolved.candidates[0].program_name}</option>
+                    <option value="__normal__">Harga normal</option>
+                    {line.resolved.candidates.map((c) => (
+                      <option key={c.program_id} value={c.program_id}>
+                        {c.program_name} — Rp{Math.round(c.net).toLocaleString("id-ID")}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {line.savings > 0 && line.resolved.chosen && (
                   <div className="text-xs text-emerald-600">
-                    {line.bundlePromoRuleId ? "Beli N Gratis X" : "Diskon otomatis"}: -Rp
-                    {line.combinedDiscount.toLocaleString("id-ID")}
+                    {line.resolved.chosen.program_name}
+                    {line.resolved.chosen.kind === "FIXED_PRICE" ? " (harga khusus)" : ""}: -Rp
+                    {line.savings.toLocaleString("id-ID")}
                   </div>
                 )}
               </div>
@@ -1684,7 +1706,8 @@ export default function CheckoutPage() {
                   <option value="">Pelanggan Umum (tanpa nama)</option>
                   {customers.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}
+                      {c.member_username ? `${c.name} (${c.member_username})` : c.name}
+                      {c.member_number != null ? ` · #${c.member_number}` : ""}
                     </option>
                   ))}
                 </select>

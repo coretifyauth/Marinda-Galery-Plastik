@@ -5,16 +5,10 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { createGoodsIssueSchema } from "@/lib/goods-issues/schema";
 import { UomPriceQtyInput, type UomPriceEntered, type UomQtyChange } from "@/components/ui/uom-price-qty-input";
-import {
-  fetchActiveItemDiscountRules,
-  resolveLineItemDiscounts,
-  type ItemDiscountRule,
-} from "@/lib/promotion-item-discount-rules/schema";
-import {
-  fetchActiveBundlePromoRules,
-  resolveBundlePromoDiscounts,
-  type BundlePromoRule,
-} from "@/lib/promotion-bundle-rules/schema";
+import { fetchActivePrograms } from "@/lib/promotion-programs/schema";
+import { resolveLinePrograms, type Program, type ProgramChoice, type ProgramLine } from "@/lib/promotion-programs/resolve";
+import { ProgramSelect } from "@/components/promotion-programs/program-select";
+import { todayLocal } from "@/lib/dates";
 import { fetchTaxSettings, resolvedPpnKeluaran, type TaxSettings } from "@/lib/tax-settings/schema";
 import {
   resolveChargeLines,
@@ -45,6 +39,8 @@ type LineInput = {
   amount: number;
   baseQty: number;
   entered?: UomPriceEntered;
+  /** undefined = otomatis (Program termurah), null = harga normal, string = Program pilihan user. */
+  programChoice?: ProgramChoice;
 };
 
 function emptyLine(): LineInput {
@@ -55,8 +51,7 @@ export default function NewGoodsIssuePage() {
   const router = useRouter();
   const [checkingSession, setCheckingSession] = useState(true);
   const { items, itemUnits, remember } = useItemCache();
-  const [discountRules, setDiscountRules] = useState<ItemDiscountRule[]>([]);
-  const [bundleRules, setBundleRules] = useState<BundlePromoRule[]>([]);
+  const [programs, setPrograms] = useState<Program[]>([]);
 
   const [customerId, setCustomerId] = useState("");
   const [invoiceDate, setInvoiceDate] = useState("");
@@ -99,8 +94,7 @@ export default function NewGoodsIssuePage() {
           .order("name")
           .then(({ data }) => setChargeTypes((data ?? []) as unknown as ChargeCategoryWithAccount[])),
         fetchTaxSettings().then(setTaxSettings),
-        fetchActiveItemDiscountRules().then(setDiscountRules),
-        fetchActiveBundlePromoRules().then(setBundleRules),
+        fetchActivePrograms().then(setPrograms),
       ]);
       if (active) setCheckingSession(false);
     });
@@ -131,34 +125,35 @@ export default function NewGoodsIssuePage() {
     setLines((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== index) : prev));
   }
 
-  // Bundle promo (Beli N Gratis X) butuh lihat SEMUA baris sekaligus (qty pemicu lintas baris)
-  // -- dihitung derived tiap render, DIGABUNG ke discountAmount per-item yang udah ada
-  // (dibatasi gak lebih dari amount baris itu sendiri), bukan disimpan terpisah di state.
-  const bundleResolved = resolveBundlePromoDiscounts(
-    lines.map((l) => ({ item_id: l.item_id, qty: l.baseQty, unit_price: l.baseQty > 0 ? l.amount / l.baseQty : 0 })),
-    bundleRules
-  );
-  // Diskon barang (termasuk syarat minimal qty) juga derived: syarat dicek ke TOTAL qty satuan dasar
-  // barang itu lintas semua baris, jadi diskon 1 baris bisa berubah kalau baris lain berubah.
-  const itemDiscounts = resolveLineItemDiscounts(
-    lines.map((l) => ({
+  // Program Harga & Diskon: derived tiap render. Default = Program termurah buat pelanggan; user boleh
+  // ganti per baris. amount/baseQty di state = harga normal satuan terpilih.
+  const programLines: (ProgramLine | null)[] = lines.map((l) => {
+    if (!l.item_id || !(l.baseQty > 0)) return null;
+    const unit = itemUnits.find((u) => u.id === l.entered?.unitId);
+    return {
       item_id: l.item_id,
       category_id: items.find((it) => it.id === l.item_id)?.category_id ?? null,
+      unit_id: unit?.id ?? null,
+      factor: unit?.conversion_factor ?? 1,
       baseQty: l.baseQty,
-      amount: l.amount,
-    })),
-    discountRules
+      basePrice: l.amount / l.baseQty,
+    };
+  });
+  const resolvedPrograms = resolveLinePrograms(
+    programLines,
+    programs,
+    customerId || null,
+    invoiceDate || todayLocal(),
+    lines.map((l) => l.programChoice)
   );
   const linesWithBundle = lines.map((l, i) => {
-    const bundle = bundleResolved.get(i);
-    const itemDiscount = itemDiscounts[i];
-    const combinedDiscount = Math.min((itemDiscount?.discount_amount ?? 0) + (bundle?.discount_amount ?? 0), l.amount);
+    const chosen = resolvedPrograms[i].chosen;
     return {
       ...l,
-      discountRuleId: itemDiscount?.discount_rule_id ?? null,
-      discountAmount: itemDiscount?.discount_amount ?? 0,
-      bundlePromoRuleId: bundle?.bundle_promo_rule_id ?? null,
-      combinedDiscount,
+      resolved: resolvedPrograms[i],
+      programId: chosen?.program_id ?? null,
+      combinedDiscount: chosen ? Math.max(l.amount - chosen.net, 0) : 0,
+      sendDiscount: chosen?.discountAmount ?? 0,
     };
   });
 
@@ -174,9 +169,10 @@ export default function NewGoodsIssuePage() {
     const convertedLines = activeLines.map((l) => ({
       item_id: l.item_id,
       qty_issued: Number(l.qty),
-      discount_rule_id: l.discountRuleId ?? undefined,
-      discount_amount: l.combinedDiscount,
-      bundle_promo_rule_id: l.bundlePromoRuleId ?? undefined,
+      program_id: l.programId ?? undefined,
+      // harga tetap Program masuk lewat nilai invoice (credit_lines, sudah net); yang dicatat di baris
+      // hanya diskon persen/nominal Program -- harga tetap = diskon 0.
+      discount_amount: l.sendDiscount,
     }));
 
     const creditLines = [
@@ -310,12 +306,11 @@ export default function NewGoodsIssuePage() {
                           onEnteredChange={(entered) => setLines((prev) => prev.map((l, idx) => (idx === i ? { ...l, entered } : l)))}
                           onChange={(change) => updateLineQty(i, line.item_id, change)}
                         />
-                        {line.combinedDiscount > 0 && (
-                          <span className="text-xs text-emerald-600">
-                            {line.bundlePromoRuleId ? "Beli N Gratis X" : "Diskon otomatis"}: -Rp
-                            {line.combinedDiscount.toLocaleString("id-ID")}
-                          </span>
-                        )}
+                        <ProgramSelect
+                          resolved={line.resolved}
+                          choice={line.programChoice}
+                          onChange={(programChoice) => setLines((prev) => prev.map((l, idx) => (idx === i ? { ...l, programChoice } : l)))}
+                        />
                       </div>
                     ) : (
                       <span className="flex items-center text-xs text-slate-400">

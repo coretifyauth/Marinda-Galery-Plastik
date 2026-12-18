@@ -6,9 +6,9 @@ export const giLineSchema = z.object({
   qty_issued: z.coerce.number().positive("Qty harus lebih dari 0"),
   order_line_id: z.string().uuid().optional(),
   unit_price: z.coerce.number().nonnegative().optional(),
-  discount_rule_id: z.string().uuid().optional(),
+  /** Program Harga & Diskon yang dipakai baris ini (snapshot). Baris dari Sales Order memakai Program di baris SO-nya. */
+  program_id: z.string().uuid().optional(),
   discount_amount: z.coerce.number().nonnegative().optional(),
-  bundle_promo_rule_id: z.string().uuid().optional(),
 });
 
 export const createGoodsIssueSchema = z.object({

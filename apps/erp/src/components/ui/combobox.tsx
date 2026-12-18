@@ -91,7 +91,7 @@ export function Combobox({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const [rect, setRect] = useState<{ left: number; width: number; top?: number; bottom?: number } | null>(null);
+  const [rect, setRect] = useState<{ left: number; width: number; top?: number; bottom?: number; host: HTMLElement } | null>(null);
 
   const selected = remote
     ? value
@@ -111,10 +111,18 @@ export function Combobox({
     if (!el) return;
     const r = el.getBoundingClientRect();
     const below = window.innerHeight - r.bottom;
+    // Di dalam <dialog> modal (top layer), daftar HARUS dirender di dalam dialog itu -- kalau ke body
+    // dia tertutup dialog & gak bisa diklik (inert). Dialog bertransform jadi containing block untuk
+    // `fixed`, jadi koordinat dihitung relatif ke kotak dialog.
+    const dialog = el.closest("dialog");
+    const host: HTMLElement = dialog ?? document.body;
+    const o = dialog ? dialog.getBoundingClientRect() : { left: 0, top: 0, bottom: window.innerHeight };
+    const left = r.left - o.left;
+    const width = Math.max(r.width, 224);
     setRect(
       below < 200 && r.top > below
-        ? { left: r.left, width: Math.max(r.width, 224), bottom: window.innerHeight - r.top + 2 }
-        : { left: r.left, width: Math.max(r.width, 224), top: r.bottom + 2 }
+        ? { left, width, bottom: o.bottom - r.top + 2, host }
+        : { left, width, top: r.bottom - o.top + 2, host }
     );
   }
 
@@ -268,7 +276,7 @@ export function Combobox({
               </li>
             )}
           </ul>,
-          document.body
+          rect.host
         )}
     </>
   );
