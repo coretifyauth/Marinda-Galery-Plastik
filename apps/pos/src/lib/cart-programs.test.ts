@@ -100,3 +100,28 @@ describe("previewCartPrograms -- pemilihan", () => {
     expect(l.net).toBe(190000);
   });
 });
+
+describe("harga tetap + diskon di Program yang sama (kasus 'test program')", () => {
+  // Roll Rp16.000 normal; Program: harga tetap Rp15.000/roll + diskon 5% mulai 5 roll
+  const rows: Pick<ItemRow, "id" | "category_id" | "item_units">[] = [
+    { id: "R", category_id: null, item_units: [{ id: "R-roll", unit_label: "Roll", conversion_factor: 1, price: 16000, is_base: true, barcode: null }] },
+  ];
+  const p = prog({
+    id: "tp",
+    prices: [{ item_unit_id: "R-roll", price: 15000 }],
+    discounts: [{ id: "d", item_id: "R", category_id: null, discount_type: "PERCENT", discount_value: 5, min_qty_base: 5 }],
+  });
+  const cartLine = (qty: number): CartLine => ({ item_id: "R", name: "R", unit_label: "Roll", conversion_factor: 1, unit_price: 16000, qty_sold: qty, available: 99 });
+
+  it("qty 5: harga tetap dulu (15.000 x 5 = 75.000), lalu diskon 5% (3.750) -> net 71.250", () => {
+    const [l] = previewCartPrograms([cartLine(5)], rows, [p], null, TODAY, {});
+    expect(l.baseUnitPrice).toBe(15000);
+    expect(l.net).toBe(71250);
+    expect(l.savings).toBe(8750);
+  });
+  it("qty 3 (di bawah syarat diskon): hanya harga tetap -> 45.000", () => {
+    const [l] = previewCartPrograms([cartLine(3)], rows, [p], null, TODAY, {});
+    expect(l.baseUnitPrice).toBe(15000);
+    expect(l.net).toBe(45000);
+  });
+});

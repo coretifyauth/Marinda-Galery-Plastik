@@ -900,7 +900,10 @@ export default function CheckoutPage() {
         }),
         extraTotal,
         taxTotal: taxAmount,
-        discountTotal: totalDiscountPreview + manualDiscountApplied,
+        // Baris struk sudah memakai harga Program (harga tetap) -> "Diskon" cuma diskon Program + manual,
+        // BUKAN totalDiscountPreview (itu termasuk selisih harga tetap -> kepotong dua kali).
+        // Sama dengan struk dari riwayat (unit_price & discount_amount di goods_note_lines).
+        discountTotal: cartWithPrograms.reduce((s, l) => s + (l.resolved.chosen?.discountAmount ?? 0), 0) + manualDiscountApplied,
       };
 
       // Probe dulu SEBELUM nyoba RPC beneran -- bedain "gak bisa dijangkau" (offline,
@@ -1468,10 +1471,18 @@ export default function CheckoutPage() {
                     )
                   )}
                 </div>
-                <div className="text-xs text-slate-400">
-                  Rp{line.unit_price.toLocaleString("id-ID")} × {line.qty_sold} = Rp
-                  {(line.unit_price * line.qty_sold).toLocaleString("id-ID")}
-                </div>
+                {line.resolved.chosen?.kind === "FIXED_PRICE" ? (
+                  <div className="text-xs text-slate-400">
+                    Rp{Math.round(line.resolved.chosen.unitPrice * line.conversion_factor).toLocaleString("id-ID")}{" "}
+                    <span className="line-through">Rp{line.unit_price.toLocaleString("id-ID")}</span> × {line.qty_sold} = Rp
+                    {Math.round(line.resolved.chosen.unitPrice * line.conversion_factor * line.qty_sold).toLocaleString("id-ID")}
+                  </div>
+                ) : (
+                  <div className="text-xs text-slate-400">
+                    Rp{line.unit_price.toLocaleString("id-ID")} × {line.qty_sold} = Rp
+                    {(line.unit_price * line.qty_sold).toLocaleString("id-ID")}
+                  </div>
+                )}
                 {line.resolved.candidates.length > 0 && (
                   <select
                     value={programChoices[cartLineKey(line)] === undefined ? "__auto__" : (programChoices[cartLineKey(line)] ?? "__normal__")}
@@ -1491,11 +1502,18 @@ export default function CheckoutPage() {
                     ))}
                   </select>
                 )}
-                {line.savings > 0 && line.resolved.chosen && (
+                {line.resolved.chosen && line.savings > 0 && (
                   <div className="text-xs text-emerald-600">
-                    {line.resolved.chosen.program_name}
-                    {line.resolved.chosen.kind === "FIXED_PRICE" ? " (harga khusus)" : ""}: -Rp
-                    {line.savings.toLocaleString("id-ID")}
+                    <div className="font-medium">{line.resolved.chosen.program_name}</div>
+                    {line.resolved.chosen.kind === "FIXED_PRICE" && (
+                      <div>
+                        Harga Program: -Rp
+                        {Math.max(line.savings - line.resolved.chosen.discountAmount, 0).toLocaleString("id-ID")}
+                      </div>
+                    )}
+                    {line.resolved.chosen.discountAmount > 0 && (
+                      <div>Diskon: -Rp{line.resolved.chosen.discountAmount.toLocaleString("id-ID")}</div>
+                    )}
                   </div>
                 )}
               </div>
