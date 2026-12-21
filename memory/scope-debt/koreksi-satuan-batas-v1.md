@@ -8,9 +8,9 @@
 - Item yang pernah lewat Koreksi Barang Masuk (rumus saldonya beda dari replay).
 - Koreksi ulang item yang sudah pernah dikoreksi satuannya.
 - Halaman daftar/detail koreksi (KSN) dan banner "dikoreksi lewat KSN-xxx" di dokumen yang dikoreksi.
-- Layar edit faktor satuan di master item beserta peringatan dampak (sekarang faktor hanya bisa ditambah, tidak diubah dari UI).
+- Peringatan dampak yang menampilkan daftar dokumen terdampak saat faktor satuan diubah di master item (sekarang cuma pesan umum + tawaran lanjut ke Koreksi Satuan kalau item punya riwayat stok).
 - HPP penjualan yang tidak dicentang tidak dikoreksi per dokumen; selisihnya masuk jurnal selisih sisa.
 
 ## Kapan perlu digarap
 
-Saat kasus nyata muncul. Sudah dibahas dengan owner: layar edit faktor satuan dengan peringatan dampak adalah tahap berikutnya.
+Saat kasus nyata muncul. Peringatan dampak dengan daftar dokumen di dialog ubah faktor adalah tahap berikutnya.

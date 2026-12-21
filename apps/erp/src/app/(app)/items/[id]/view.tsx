@@ -318,7 +318,7 @@ export function ItemDetailView({ id }: { id: string }) {
       }
       const ok = await confirm({
         title: "Ubah Faktor Konversi",
-        message: `Ubah faktor "${unit.unit_label}" dari ${unit.conversion_factor} menjadi ${factor}? Stok dan riwayat tidak berubah (tersimpan di satuan dasar), tapi tampilan qty semua dokumen, termasuk yang lama, akan memakai faktor baru. Harga satuan ini tidak ikut berubah, jadi cek ulang harganya.`,
+        message: `Ubah faktor "${unit.unit_label}" dari ${unit.conversion_factor} menjadi ${factor}? Stok dan riwayat tidak berubah (tersimpan di satuan dasar), tapi tampilan qty semua dokumen, termasuk yang lama, akan memakai faktor baru. Harga satuan ini tidak ikut berubah, jadi cek ulang harganya. Kalau faktor lama memang salah saat transaksi dibuat, setelah ini kamu bisa lanjut ke Koreksi Satuan untuk membetulkan dokumen lama.`,
         confirmLabel: "Ubah Faktor",
         danger: true,
       });
@@ -350,6 +350,26 @@ export function ItemDetailView({ id }: { id: string }) {
     toast.success(factorChanged || labelChanged ? "Satuan berhasil diperbarui." : "Harga satuan berhasil diperbarui.");
     await queryClient.invalidateQueries({ queryKey: ["item_units_all"] });
     await load();
+
+    // Faktor berubah tapi dokumen lama menyimpan qty dalam satuan dasar dengan hitungan faktor lama:
+    // tawarkan Koreksi Satuan kalau barang ini sudah punya riwayat stok.
+    if (factorChanged) {
+      const [mv, op] = await Promise.all([
+        supabase.from("inventory_movements").select("id", { count: "exact", head: true }).eq("item_id", unit.item_id),
+        supabase.from("stock_opname_lines").select("id", { count: "exact", head: true }).eq("item_id", unit.item_id),
+      ]);
+      if ((mv.count ?? 0) + (op.count ?? 0) > 0) {
+        const goCorrect = await confirm({
+          title: "Koreksi dokumen lama?",
+          message: `Faktor "${unit.unit_label}" sudah diubah dari ${unit.conversion_factor} ke ${factor}. Barang ini punya ${(mv.count ?? 0) + (op.count ?? 0)} riwayat stok yang qty-nya tersimpan dengan faktor lama. Kalau faktor lama itu salah saat transaksi dibuat, lanjut ke Koreksi Satuan untuk memilih dokumen yang perlu dibetulkan (qty, HPP, dan harga rata-rata).`,
+          confirmLabel: "Lanjut ke Koreksi Satuan",
+          cancelLabel: "Nanti saja",
+        });
+        if (goCorrect) {
+          router.push(`/inventory/unit-corrections/new?item=${unit.item_id}&old=${unit.conversion_factor}&new=${factor}`);
+        }
+      }
+    }
   }
 
   // "Cetak Label" = langsung unduh PNG QR-nya (tanpa jendela pratinjau/print) -- stiker disusun

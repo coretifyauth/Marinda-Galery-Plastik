@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase/client";
@@ -40,16 +40,26 @@ function today(): string {
 }
 
 export default function NewUnitCorrectionPage() {
+  return (
+    <Suspense fallback={<LoadingScreen />}>
+      <NewUnitCorrectionForm />
+    </Suspense>
+  );
+}
+
+function NewUnitCorrectionForm() {
   const router = useRouter();
+  const params = useSearchParams();
   const confirm = useConfirm();
   const { items, remember } = useItemCache();
   const [ready, setReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [defaults, setDefaults] = useState<Record<string, ResolvedAccount>>({});
 
-  const [itemId, setItemId] = useState("");
-  const [oldFactor, setOldFactor] = useState("");
-  const [newFactor, setNewFactor] = useState("");
+  // Bisa diisi dari halaman item (setelah faktor satuan diubah): ?item=&old=&new=
+  const [itemId, setItemId] = useState(params.get("item") ?? "");
+  const [oldFactor, setOldFactor] = useState(params.get("old") ?? "");
+  const [newFactor, setNewFactor] = useState(params.get("new") ?? "");
   const [reason, setReason] = useState("");
   const [correctionDate, setCorrectionDate] = useState(today());
   const [picks, setPicks] = useState<Record<string, Pick>>({});
