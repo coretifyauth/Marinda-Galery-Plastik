@@ -116,7 +116,7 @@ Catatan: fitur tukar barang / penggantian garansi dicabut (`0063`) dan tabelnya 
 
 Memperbaiki qty/HPP dokumen stok yang salah faktor satuan tanpa mengedit dokumen lama. Migration: [`0075_koreksi_satuan_terpandu.sql`](../../supabase/migrations/0075_koreksi_satuan_terpandu.sql). Tes: `supabase/tests/koreksi-satuan-terpandu/`. Konsep bisnis: [inventory.md](../domain/inventory.md).
 
-**Keputusan:** dokumen posted immutable, jadi koreksi = catatan baru per dokumen. Mesin hitung ulang (replay) membaca mutasi item + baris opname, diurut menurut waktu input (`created_at`, bukan tanggal dokumen, karena saldo & harga rata-rata asli dihitung saat tiap RPC jalan). `record_stock_opname` TIDAK menulis `inventory_movements`, jadi opname dibaca langsung dari `stock_opname_lines`.
+**Keputusan:** dokumen posted immutable, jadi koreksi = catatan baru per dokumen. Mesin hitung ulang (replay) membaca mutasi item + baris opname, diurut menurut waktu input (`created_at`, bukan tanggal dokumen, karena saldo & harga rata-rata asli dihitung saat tiap RPC jalan). Nota pengganti hasil Koreksi Barang Masuk memakai waktu nota PERTAMA di rantai koreksinya (migration `0077`), karena secara bisnis ia menggantikan nota asli sejak saat itu, bukan sejak ia dibuat. `record_stock_opname` TIDAK menulis `inventory_movements`, jadi opname dibaca langsung dari `stock_opname_lines`.
 
 | Tabel | Isi |
 |---|---|

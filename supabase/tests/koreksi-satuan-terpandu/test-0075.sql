@@ -239,10 +239,18 @@ begin
     0, 'uji rantai koreksi', current_date - 5);
   perform pg_temp.assert_eq('T7 qty awal', pg_temp.qty(i), 9000);
 
+  -- urutan PEMBUATAN nyata (1 transaksi -> created_at sama, jadi diatur manual): nota asli t+1, penjualan t+2,
+  -- Koreksi Barang Masuk (batal nota asli + nota pengganti) t+3 -- nota pengganti bertanggal nota asli (mundur).
   set local session_replication_role = replica;
-  update inventory_movements m set created_at = now() + x.rn * interval '1 second'
-    from (select id, row_number() over (order by movement_date, created_at, id) as rn from inventory_movements where item_id = i) x
-    where m.id = x.id;
+  update goods_notes set created_at = now() + interval '1 second' where id = r1;
+  update goods_notes set created_at = now() + interval '3 second' where id = r2;
+  update inventory_movements m set created_at = now() + interval '1 second'
+    where m.item_id = i and m.goods_note_line_id in (select id from goods_note_lines where goods_note_id = r1) and m.qty > 0;
+  update inventory_movements m set created_at = now() + interval '2 second'
+    where m.item_id = i and m.goods_note_line_id in (select id from goods_note_lines where goods_note_id = sl);
+  update inventory_movements m set created_at = now() + interval '3 second'
+    where m.item_id = i and (m.goods_note_line_id in (select id from goods_note_lines where goods_note_id = r2)
+      or (m.goods_note_line_id in (select id from goods_note_lines where goods_note_id = r1) and m.qty < 0));
   set local session_replication_role = origin;
 
   select id into l2 from goods_note_lines where goods_note_id = (select new_goods_note_id from goods_receipt_revisions where old_goods_note_id = r1);
