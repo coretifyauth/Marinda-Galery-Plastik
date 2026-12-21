@@ -362,7 +362,8 @@ Membatalkan barang masuk butuh seluruh qty-nya masih di stok. Kalau sebagian sud
 - Hanya admin yang boleh menerapkan koreksi; pratinjau terbuka untuk semua.
 - Koreksi bertanggal hari koreksi, bukan tanggal dokumen asli, jadi laba rugi bulan-bulan lama tidak berubah; seluruh koreksi nilai jatuh di periode berjalan.
 - Stock opname yang dibuat untuk "menambal" qty yang salah wajib dicentang bersama dokumennya, kalau tidak stok hasil koreksi dihitung dua kali dan jadi negatif.
-- Koreksi ditolak kalau saldo stok hasil hitung ulang negatif di titik mana pun, atau kalau riwayat item tidak bisa ditiru persis (mis. pernah lewat Koreksi Barang Masuk, punya mutasi produksi/retur, atau pernah dikoreksi satuannya).
+- Dokumen yang sudah dibatalkan (barang masuk dibatalkan atau dikoreksi ulang, penjualan di-void) secara ekonomi tidak pernah terjadi, jadi diabaikan dari hitung ulang dan tidak perlu dikoreksi.
+- Koreksi ditolak kalau saldo stok hasil hitung ulang negatif di titik mana pun, atau kalau hasil hitung ulang tanpa koreksi tidak cocok dengan saldo sekarang (riwayat tidak bisa ditiru), punya mutasi produksi/retur, atau pernah dikoreksi satuannya.
 - Satu dokumen hanya bisa dikoreksi satuannya sekali, dan koreksi tidak bisa diedit atau dihapus.
 
 **Skenario:**

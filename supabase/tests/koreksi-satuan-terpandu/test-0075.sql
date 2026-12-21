@@ -170,4 +170,91 @@ begin
   raise notice 'T5 OK';
 end $$;
 
+-- T6 dokumen yang SUDAH DIBATALKAN diabaikan dari hitungan (migration 0076).
+-- 3 pembelian salah (10.000 @59,25), 1 penjualan 1.000, lalu 2 pembelian dibatalkan. Benar: 20 bungkus @29.625, jual 2.
+do $$
+declare
+  s uuid := gen_random_uuid(); c uuid := gen_random_uuid(); i uuid := gen_random_uuid();
+  inv uuid := pg_temp.role_acct('inventory.raw_material');
+  r1 uuid; r2 uuid; r3 uuid; sl uuid;
+  l1 uuid; l3 uuid; ls uuid;
+  p1 jsonb;
+begin
+  insert into counterparties (id, name, payment_term_days) values (s, 'Supplier T6', 30), (c, 'Customer T6', 30);
+  insert into counterparty_type_mapping (counterparty_id, role) values (s, 'supplier'), (c, 'customer');
+  insert into items (id, name, item_type, uom, inventory_account_id) values (i, 'Sedotan T6', 'RAW_MATERIAL', 'bungkus', inv);
+
+  r1 := pg_temp.buy(s, i, current_date - 10, 10000, 59.25);
+  r2 := pg_temp.buy(s, i, current_date - 9, 10000, 59.25);
+  r3 := pg_temp.buy(s, i, current_date - 8, 10000, 59.25);
+  sl := pg_temp.sell(i, c, current_date - 7, 1000);
+  perform cancel_goods_receipt(r1, current_date - 6);
+  perform cancel_goods_receipt(r2, current_date - 5);
+  perform pg_temp.assert_eq('T6 qty awal', pg_temp.qty(i), 9000);
+
+  set local session_replication_role = replica;
+  update inventory_movements m set created_at = now() + x.rn * interval '1 second'
+    from (select id, row_number() over (order by movement_date, id) as rn from inventory_movements where item_id = i) x
+    where m.id = x.id;
+  set local session_replication_role = origin;
+
+  l1 := pg_temp.line_of(r1); l3 := pg_temp.line_of(r3); ls := pg_temp.line_of(sl);
+
+  -- yang dibatalkan tidak perlu dicentang: hasil sudah benar
+  p1 := preview_unit_correction(i, jsonb_build_array(
+    jsonb_build_object('goods_note_line_id', l3, 'new_qty', 20),
+    jsonb_build_object('goods_note_line_id', ls, 'new_qty', 2)));
+  perform pg_temp.assert_true('T6 boleh apply', (p1->>'can_apply')::boolean);
+  perform pg_temp.assert_eq('T6 qty akhir', (p1->'after'->>'qty')::numeric, 18);
+  perform pg_temp.assert_eq('T6 avg akhir', (p1->'after'->>'avg_cost')::numeric, 29625, 0.01);
+  perform pg_temp.assert_true('T6 residual kecil', abs((p1->>'residual')::numeric) < 5);
+
+  -- mencentang dokumen yang sudah dibatalkan ditolak dengan pesan jelas
+  perform pg_temp.expect_error(format($f$select preview_unit_correction(%L, %L::jsonb)$f$, i,
+    jsonb_build_array(jsonb_build_object('goods_note_line_id', l1, 'new_qty', 20))::text), 'sudah dibatalkan');
+  raise notice 'T6 OK';
+end $$;
+
+-- T7 item yang pernah lewat Koreksi Barang Masuk (rantai nota lama dibatalkan + nota baru)
+do $$
+declare
+  s uuid := gen_random_uuid(); c uuid := gen_random_uuid(); i uuid := gen_random_uuid();
+  inv uuid := pg_temp.role_acct('inventory.raw_material');
+  r1 uuid; sl uuid; r2 uuid; bill uuid;
+  l2 uuid; ls uuid; p jsonb;
+begin
+  insert into counterparties (id, name, payment_term_days) values (s, 'Supplier T7', 30), (c, 'Customer T7', 30);
+  insert into counterparty_type_mapping (counterparty_id, role) values (s, 'supplier'), (c, 'customer');
+  insert into items (id, name, item_type, uom, inventory_account_id) values (i, 'Sedotan T7', 'RAW_MATERIAL', 'bungkus', inv);
+
+  bill := create_ap_bill_with_goods_pool(s, current_date - 10, 'Tagihan T7', 'APB-T7-' || substr(gen_random_uuid()::text, 1, 8),
+    pg_temp.role_acct('ap.payable'), 592500, null);
+  r1 := create_goods_receipt(bill, current_date - 10, null,
+    jsonb_build_array(jsonb_build_object('item_id', i, 'qty_received', 10000, 'unit_cost', 59.25)),
+    inv, null, 0);
+  sl := pg_temp.sell(i, c, current_date - 8, 1000);
+  -- Koreksi Barang Masuk: tanggal nota tetap, jumlah sama (rantai: nota lama dibatalkan + nota baru)
+  r2 := revise_goods_receipt(r1, current_date - 10, null,
+    jsonb_build_array(jsonb_build_object('item_id', i, 'qty_received', 10000, 'unit_cost', 59.25)),
+    0, 'uji rantai koreksi', current_date - 5);
+  perform pg_temp.assert_eq('T7 qty awal', pg_temp.qty(i), 9000);
+
+  set local session_replication_role = replica;
+  update inventory_movements m set created_at = now() + x.rn * interval '1 second'
+    from (select id, row_number() over (order by movement_date, created_at, id) as rn from inventory_movements where item_id = i) x
+    where m.id = x.id;
+  set local session_replication_role = origin;
+
+  select id into l2 from goods_note_lines where goods_note_id = (select new_goods_note_id from goods_receipt_revisions where old_goods_note_id = r1);
+  ls := pg_temp.line_of(sl);
+  p := preview_unit_correction(i, jsonb_build_array(
+    jsonb_build_object('goods_note_line_id', l2, 'new_qty', 20),
+    jsonb_build_object('goods_note_line_id', ls, 'new_qty', 2)));
+  raise notice 'T7 warnings=% after qty=% avg=% residual=% can_apply=%', p->'warnings', p->'after'->>'qty', p->'after'->>'avg_cost', p->>'residual', p->>'can_apply';
+  perform pg_temp.assert_true('T7 boleh apply', (p->>'can_apply')::boolean);
+  perform pg_temp.assert_eq('T7 qty akhir', (p->'after'->>'qty')::numeric, 18);
+  perform pg_temp.assert_eq('T7 avg akhir', (p->'after'->>'avg_cost')::numeric, 29625, 0.01);
+  raise notice 'T7 OK';
+end $$;
+
 rollback;

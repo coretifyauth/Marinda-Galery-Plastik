@@ -268,6 +268,34 @@ function NewUnitCorrectionForm() {
             Centang dokumen yang qty-nya diketik dengan faktor lama. Qty baru terisi otomatis (qty lama ÷ faktor lama × faktor
             baru) dan bisa diubah. Stock opname yang dicentang akan dibalik.
           </p>
+          <p className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+            Dokumen berlabel <b>dibatalkan</b> (barang masuk dibatalkan atau dikoreksi ulang, penjualan di-void) tidak ikut hitungan
+            stok dan harga rata-rata, jadi tidak perlu dan tidak bisa dicentang. Centang hanya dokumen yang masih berlaku dan qty-nya
+            diketik dengan faktor lama.
+          </p>
+          <div className="mb-3 flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!factorsOk}
+              onClick={() => {
+                setPlan(null);
+                setPicks((prev) => {
+                  const next = { ...prev };
+                  for (const c of candidates.data ?? []) {
+                    if (!c.alreadyCorrected && !c.cancelled) next[c.id] = { checked: true, newQty: prev[c.id]?.newQty || suggestedQty(c) };
+                  }
+                  return next;
+                });
+              }}
+            >
+              Centang semua dokumen
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => { setPlan(null); setPicks({}); }}>
+              Kosongkan centang
+            </Button>
+            <span className="self-center text-xs text-slate-500">Lepas centang dokumen yang qty-nya sudah benar.</span>
+          </div>
           {candidates.isLoading ? (
             <p className="text-sm text-slate-400">Memuat dokumen...</p>
           ) : candidates.error ? (
@@ -289,18 +317,24 @@ function NewUnitCorrectionForm() {
                   {(candidates.data ?? []).map((c) => {
                     const p = picks[c.id];
                     return (
-                      <tr key={c.id} className={`border-t border-slate-100 ${c.alreadyCorrected ? "opacity-40" : ""}`}>
+                      <tr key={c.id} className={`border-t border-slate-100 ${c.alreadyCorrected || c.cancelled ? "opacity-40" : ""}`}>
                         <td className="py-1.5">
                           <input
                             type="checkbox"
-                            disabled={c.alreadyCorrected || !factorsOk}
+                            disabled={c.alreadyCorrected || c.cancelled || !factorsOk}
                             checked={!!p?.checked}
                             onChange={(e) => togglePick(c, e.target.checked)}
                             aria-label={`Pilih ${c.ref}`}
                           />
                         </td>
                         <td className="py-1.5 font-mono text-xs">{c.date}</td>
-                        <td className="py-1.5">{KIND_LABEL[c.kind]}{c.alreadyCorrected ? " (sudah dikoreksi)" : ""}</td>
+                        <td className="py-1.5">
+                          {KIND_LABEL[c.kind]}
+                          {c.cancelled && (
+                            <span className="ml-1.5 rounded bg-slate-200 px-1.5 py-0.5 text-xs text-slate-600">dibatalkan · tidak ikut hitungan</span>
+                          )}
+                          {c.alreadyCorrected && " (sudah dikoreksi)"}
+                        </td>
                         <td className="py-1.5 font-mono text-xs">{c.ref}</td>
                         <td className="py-1.5 text-right font-mono">{nf.format(c.qty)}</td>
                         <td className="py-1.5 text-right">

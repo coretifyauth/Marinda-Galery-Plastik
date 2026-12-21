@@ -128,8 +128,8 @@ Memperbaiki qty/HPP dokumen stok yang salah faktor satuan tanpa mengedit dokumen
 
 | Fungsi | Peran |
 |---|---|
-| `unit_correction_replay(item, lines)` | Baca saja. Meniru aritmetika RPC asli per jenis mutasi (masuk menambah nilai rupiah tetap, batal masuk mengurangi nilai aslinya, keluar/void/opname pada harga rata-rata berjalan dibulatkan 2 desimal). Menolak item dengan mutasi produksi/retur atau yang pernah dikoreksi. |
-| `unit_correction_plan(item, lines)` / `preview_unit_correction` | Baca saja. Validasi pilihan, bandingkan replay tanpa koreksi dengan saldo sekarang (qty harus sama; nilai dalam toleransi), tolak item yang pernah lewat Koreksi Barang Masuk, hitung saldo akhir, HPP baru per penjualan, efek ke Persediaan, dan selisih sisa. |
+| `unit_correction_replay(item, lines)` | Baca saja. Meniru aritmetika RPC asli per jenis mutasi (masuk menambah nilai rupiah tetap, batal masuk mengurangi nilai aslinya, keluar/void/opname pada harga rata-rata berjalan dibulatkan 2 desimal). Mengabaikan seluruh mutasi nota yang dibatalkan (barang masuk berjejak `goods_note_cancellations`) dan baris barang keluar yang di-void (ada mutasi masuk di baris nota keluarnya); menolak item dengan mutasi produksi/retur atau yang pernah dikoreksi (migration `0076`). |
+| `unit_correction_plan(item, lines)` / `preview_unit_correction` | Baca saja. Validasi pilihan, bandingkan replay tanpa koreksi dengan saldo sekarang (qty harus sama; nilai dalam toleransi), beri peringatan kalau item pernah lewat Koreksi Barang Masuk (rantainya diabaikan karena dibatalkan), hitung saldo akhir, HPP baru per penjualan, efek ke Persediaan, dan selisih sisa. |
 | `apply_unit_correction(...)` | Admin saja, advisory lock per item, periode harus terbuka, tanggal koreksi >= mutasi/opname terakhir dan <= hari ini. Menulis header, jurnal koreksi HPP per penjualan, pembalik jurnal opname (`reverse_journal_entry`), jurnal selisih sisa (batas `p_max_residual`), mutasi koreksi, lalu menimpa `inventory_balances`. |
 
 **Siapa Boleh Apa:** baca = semua user terautentikasi; tulis = admin (RLS insert + cek di RPC).
