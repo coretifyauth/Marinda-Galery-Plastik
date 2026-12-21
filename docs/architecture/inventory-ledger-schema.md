@@ -112,6 +112,28 @@ Catatan: fitur tukar barang / penggantian garansi dicabut (`0063`) dan tabelnya 
 | `inventory_movements` | banyak-ke-satu | `items` |
 | `inventory_movements` | tiap baris nunjuk ke TEPAT SATU dari 5 kemungkinan | penerimaan barang, produksi (hasil & konsumsi), retur dari customer, opname, goods issue (termasuk POS, sejak diunifikasi ke mesin Goods Issue umum), retur ke pemasok |
 
+## Koreksi Satuan Terpandu (migration `0075`)
+
+Memperbaiki qty/HPP dokumen stok yang salah faktor satuan tanpa mengedit dokumen lama. Migration: [`0075_koreksi_satuan_terpandu.sql`](../../supabase/migrations/0075_koreksi_satuan_terpandu.sql). Tes: `supabase/tests/koreksi-satuan-terpandu/`. Konsep bisnis: [inventory.md](../domain/inventory.md).
+
+**Keputusan:** dokumen posted immutable, jadi koreksi = catatan baru per dokumen. Mesin hitung ulang (replay) membaca mutasi item + baris opname, diurut menurut waktu input (`created_at`, bukan tanggal dokumen, karena saldo & harga rata-rata asli dihitung saat tiap RPC jalan). `record_stock_opname` TIDAK menulis `inventory_movements`, jadi opname dibaca langsung dari `stock_opname_lines`.
+
+| Tabel | Isi |
+|---|---|
+| `unit_corrections` | Header koreksi: nomor KSN, item, tanggal koreksi, faktor lama/baru, alasan, saldo sebelum/sesudah, jurnal selisih sisa. Append-only. |
+| `unit_correction_lines` | 1 baris per dokumen yang dikoreksi (baris barang masuk/keluar atau baris opname): qty lama/baru, selisih qty, HPP tercatat vs hasil hitung, jurnal koreksi. Unik per dokumen sumber. Append-only. |
+| `inventory_movements.unit_correction_line_id` | Sumber mutasi ke-6 (CHECK tepat 1 dari 6 sumber). Hanya ditulis untuk selisih qty barang masuk/keluar; opname yang dibalik tidak punya mutasi (aslinya memang tidak punya). |
+
+**Alur Teknis (RPC):**
+
+| Fungsi | Peran |
+|---|---|
+| `unit_correction_replay(item, lines)` | Baca saja. Meniru aritmetika RPC asli per jenis mutasi (masuk menambah nilai rupiah tetap, batal masuk mengurangi nilai aslinya, keluar/void/opname pada harga rata-rata berjalan dibulatkan 2 desimal). Menolak item dengan mutasi produksi/retur atau yang pernah dikoreksi. |
+| `unit_correction_plan(item, lines)` / `preview_unit_correction` | Baca saja. Validasi pilihan, bandingkan replay tanpa koreksi dengan saldo sekarang (qty harus sama; nilai dalam toleransi), tolak item yang pernah lewat Koreksi Barang Masuk, hitung saldo akhir, HPP baru per penjualan, efek ke Persediaan, dan selisih sisa. |
+| `apply_unit_correction(...)` | Admin saja, advisory lock per item, periode harus terbuka, tanggal koreksi >= mutasi/opname terakhir dan <= hari ini. Menulis header, jurnal koreksi HPP per penjualan, pembalik jurnal opname (`reverse_journal_entry`), jurnal selisih sisa (batas `p_max_residual`), mutasi koreksi, lalu menimpa `inventory_balances`. |
+
+**Siapa Boleh Apa:** baca = semua user terautentikasi; tulis = admin (RLS insert + cek di RPC).
+
 ## Dashboard Arus Barang
 
 Konsep bisnis: `docs/domain/inventory.md` submodule "Dashboard Arus Barang". Migration: `supabase/migrations/0067_report_item_flow.sql`. **Tidak ada tabel baru** — satu fungsi baca di atas `inventory_movements_with_source`, `inventory_movements`, `inventory_balances`, dan `items`.

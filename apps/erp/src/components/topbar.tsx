@@ -28,6 +28,7 @@ const routeLabels: Record<string, string> = {
   "/sales-orders": "Sales Order",
   "/goods-issues": "Barang Keluar",
   "/stock-opnames": "Stock Opname",
+  "/inventory/unit-corrections": "Koreksi Satuan",
   "/settings/charges": "Pengaturan",
   "/settings/appearance": "Tampilan",
 };

@@ -354,6 +354,25 @@ Membatalkan barang masuk butuh seluruh qty-nya masih di stok. Kalau sebagian sud
 - Memakai harga historis (harga pas barang itu pertama masuk) buat menghitung nilai selisih — harusnya harga rata-rata berjalan yang berlaku SAAT opname terjadi.
 - Mencatat opname lewat jalur transaksi yang udah ada (retur, write-off, goods issue) — opname gak punya "lawan transaksi" (customer/supplier) sama sekali, butuh jalur sendiri.
 
+### Koreksi Satuan (Salah Faktor Konversi)
+
+**Cara Kerja:** Qty tiap transaksi stok tersimpan dalam satuan dasar (mis. bungkus), bukan satuan yang diketik user. Kalau faktor satuan besar salah (mis. 1 dos dianggap 10.000 bungkus padahal 20), semua dokumen yang diketik dalam satuan itu membawa qty yang salah, dan mengganti faktor di master item tidak memperbaiki dokumen lama. Sistem tidak bisa menebak dokumen mana yang diketik dengan satuan besar, jadi user yang mencentang barang masuk, barang keluar, dan stock opname yang salah. Sistem lalu menghitung ulang kartu stok urut waktu input: qty yang benar per dokumen, harga rata-rata yang benar di tiap titik, dan HPP yang benar untuk tiap penjualan. Dokumen lama tidak diedit; koreksi dicatat sebagai dokumen baru bertanggal hari koreksi, berisi selisih qty, jurnal koreksi HPP per penjualan, pembalikan jurnal opname yang dicentang, dan satu jurnal selisih sisa (idealnya hanya pembulatan) ke akun penyesuaian persediaan. Nilai rupiah barang masuk tidak berubah, hanya qty dan harga per unit.
+
+**Aturan Bisnis:**
+- Hanya admin yang boleh menerapkan koreksi; pratinjau terbuka untuk semua.
+- Koreksi bertanggal hari koreksi, bukan tanggal dokumen asli, jadi laba rugi bulan-bulan lama tidak berubah; seluruh koreksi nilai jatuh di periode berjalan.
+- Stock opname yang dibuat untuk "menambal" qty yang salah wajib dicentang bersama dokumennya, kalau tidak stok hasil koreksi dihitung dua kali dan jadi negatif.
+- Koreksi ditolak kalau saldo stok hasil hitung ulang negatif di titik mana pun, atau kalau riwayat item tidak bisa ditiru persis (mis. pernah lewat Koreksi Barang Masuk, punya mutasi produksi/retur, atau pernah dikoreksi satuannya).
+- Satu dokumen hanya bisa dikoreksi satuannya sekali, dan koreksi tidak bisa diedit atau dihapus.
+
+**Skenario:**
+- Sedotan 1 dos = 20 bungkus tercatat 10.000: pembelian 1 dos tercatat 10.000 bungkus, penjualan tercatat 500 kali lipat, opname memaksa stok ke hitungan fisik dan membuang nilai persediaan yang sebenarnya benar sebagai selisih stok. Setelah koreksi: qty tiap dokumen kembali wajar, harga rata-rata naik ke harga sebenarnya, opname salah dibalik, dan nilai persediaan kembali ke nilai pembelian yang belum terjual.
+
+**Common Mistakes:**
+- Mengira opname bisa membetulkan salah satuan: opname menilai selisih dengan harga rata-rata yang sudah salah, sehingga nilai persediaan yang benar ikut dibuang jadi beban.
+- Hanya mencentang barang masuk, lupa penjualan dan opname: saldo jadi negatif dan koreksi ditolak.
+- Selisih sisa di pratinjau besar tapi tetap diterapkan: biasanya ada dokumen salah yang belum dicentang.
+
 ### Kartu Stok / Riwayat Mutasi per Item
 
 **Cara Kerja**
