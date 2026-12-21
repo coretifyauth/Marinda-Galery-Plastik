@@ -111,7 +111,6 @@ const navGroups = [
     items: [
       { href: "/inventory", label: "Stock Position", icon: Warehouse },
       { href: "/stock-opnames", label: "Stock Opname", icon: ClipboardCheck },
-      { href: "/inventory/unit-corrections/new", label: "Koreksi Satuan", icon: ArrowLeftRight },
       { href: "/bom", label: "BOM", icon: FlaskConical },
       { href: "/production-orders", label: "Production Order", icon: Factory },
     ],

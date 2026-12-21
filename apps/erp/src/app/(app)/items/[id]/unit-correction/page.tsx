@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase/client";
@@ -11,8 +11,7 @@ import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-message";
 import { BackLink } from "@/components/ui/back-link";
 import { LoadingScreen } from "@/components/ui/loading-screen";
-import { ItemPicker } from "@/components/pickers/item-picker";
-import { useItemCache } from "@/lib/pickers/use-item-cache";
+import type { Item } from "@/lib/items/schema";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { fetchDefaultAccounts, type ResolvedAccount } from "@/lib/default-accounts/schema";
 import {
@@ -51,13 +50,13 @@ function NewUnitCorrectionForm() {
   const router = useRouter();
   const params = useSearchParams();
   const confirm = useConfirm();
-  const { items, remember } = useItemCache();
+  const { id: itemId } = useParams<{ id: string }>();
+  const [item, setItem] = useState<Item | null>(null);
   const [ready, setReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [defaults, setDefaults] = useState<Record<string, ResolvedAccount>>({});
 
-  // Bisa diisi dari halaman item (setelah faktor satuan diubah): ?item=&old=&new=
-  const [itemId, setItemId] = useState(params.get("item") ?? "");
+  // Dibuka dari detail item: otomatis setelah faktor satuan diubah, atau lewat tombol Koreksi Satuan di baris satuan.
   const [oldFactor, setOldFactor] = useState(params.get("old") ?? "");
   const [newFactor, setNewFactor] = useState(params.get("new") ?? "");
   const [reason, setReason] = useState("");
@@ -76,7 +75,13 @@ function NewUnitCorrectionForm() {
       }
       const { data: roleRows } = await supabase.from("app_user_roles").select("role_name").eq("user_id", session.user.id);
       const accounts = await fetchDefaultAccounts();
+      const { data: itemRow } = await supabase
+        .from("items")
+        .select("id, name, item_type, uom, inventory_account_id, category_id, brand_id, archived_at")
+        .eq("id", itemId)
+        .single();
       if (!active) return;
+      setItem((itemRow as Item | null) ?? null);
       setIsAdmin(((roleRows ?? []) as { role_name: string }[]).some((r) => r.role_name === "admin"));
       setDefaults(accounts);
       setReady(true);
@@ -84,9 +89,8 @@ function NewUnitCorrectionForm() {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, itemId]);
 
-  const item = items.find((i) => i.id === itemId);
   const oldF = Number(oldFactor);
   const newF = Number(newFactor);
   const factorsOk = oldF > 0 && newF > 0 && oldF !== newF;
@@ -183,11 +187,12 @@ function NewUnitCorrectionForm() {
   }
 
   if (!ready) return <LoadingScreen />;
+  if (!item) return <p className="p-6 text-sm text-red-600">Item tidak ditemukan.</p>;
 
   if (doneRef) {
     return (
       <div className="flex w-full flex-1 flex-col gap-4">
-        <BackLink href="/inventory" label="Kembali ke Stock Position" />
+        <BackLink href={`/items/${itemId}`} label="Kembali ke detail item" />
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 text-sm text-emerald-800">
           Koreksi satuan tersimpan: <span className="font-mono font-semibold">{doneRef}</span>. Stok dan harga rata-rata
           item sudah diperbarui, jurnal koreksi tercatat bertanggal {correctionDate}.
@@ -203,7 +208,7 @@ function NewUnitCorrectionForm() {
 
   return (
     <div className="flex w-full flex-1 flex-col gap-6">
-      <BackLink href="/inventory" label="Kembali ke Stock Position" />
+      <BackLink href={`/items/${itemId}`} label="Kembali ke detail item" />
       <div>
         <h1 className="text-xl font-semibold text-black">Koreksi Satuan</h1>
         <p className="text-sm text-slate-500">
@@ -212,6 +217,17 @@ function NewUnitCorrectionForm() {
           diubah — koreksi dicatat sebagai dokumen baru bertanggal koreksi.
         </p>
       </div>
+
+      {params.get("old") && params.get("new") && (
+        <p className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-800">
+          Faktor satuan baru disimpan ({params.get("old")} → {params.get("new")}). Qty dokumen lama tidak ikut berubah. Pilih
+          dokumen yang diketik dengan faktor lama di bawah, atau{" "}
+          <Link href={`/items/${itemId}`} className="font-medium underline">
+            lewati dulu
+          </Link>{" "}
+          (koreksi bisa dibuka lagi dari tombol Koreksi Satuan di baris satuan).
+        </p>
+      )}
 
       {!isAdmin && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-700">
@@ -222,17 +238,8 @@ function NewUnitCorrectionForm() {
       <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="flex flex-col gap-1.5 lg:col-span-2">
-            <Label htmlFor="item">Item</Label>
-            <ItemPicker
-              id="item"
-              value={itemId}
-              onChange={(id) => {
-                setItemId(id);
-                setPicks({});
-                setPlan(null);
-              }}
-              onResolve={remember}
-            />
+            <Label>Item</Label>
+            <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm font-medium text-black">{item?.name}</p>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="old_factor">Faktor lama (satuan dasar per satuan besar)</Label>

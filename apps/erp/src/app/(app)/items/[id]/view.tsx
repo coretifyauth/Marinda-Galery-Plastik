@@ -359,15 +359,9 @@ export function ItemDetailView({ id }: { id: string }) {
         supabase.from("stock_opname_lines").select("id", { count: "exact", head: true }).eq("item_id", unit.item_id),
       ]);
       if ((mv.count ?? 0) + (op.count ?? 0) > 0) {
-        const goCorrect = await confirm({
-          title: "Koreksi dokumen lama?",
-          message: `Faktor "${unit.unit_label}" sudah diubah dari ${unit.conversion_factor} ke ${factor}. Barang ini punya ${(mv.count ?? 0) + (op.count ?? 0)} riwayat stok yang qty-nya tersimpan dengan faktor lama. Kalau faktor lama itu salah saat transaksi dibuat, lanjut ke Koreksi Satuan untuk memilih dokumen yang perlu dibetulkan (qty, HPP, dan harga rata-rata).`,
-          confirmLabel: "Lanjut ke Koreksi Satuan",
-          cancelLabel: "Nanti saja",
-        });
-        if (goCorrect) {
-          router.push(`/inventory/unit-corrections/new?item=${unit.item_id}&old=${unit.conversion_factor}&new=${factor}`);
-        }
+        // Otomatis lanjut ke Koreksi Satuan (sub-halaman item); user bisa melewatinya dari halaman itu.
+        toast.success("Faktor diubah — lanjut pilih dokumen lama yang perlu dikoreksi.");
+        router.push(`/items/${unit.item_id}/unit-correction?unit=${unit.id}&old=${unit.conversion_factor}&new=${factor}`);
       }
     }
   }
@@ -771,6 +765,15 @@ export function ItemDetailView({ id }: { id: string }) {
                           <Button type="button" variant="toolbar" onClick={() => startEditPrice(u)}>
                             Ubah
                           </Button>
+                          {isAdmin && !u.is_base && (
+                            <Button
+                              type="button"
+                              variant="toolbar"
+                              onClick={() => router.push(`/items/${u.item_id}/unit-correction?unit=${u.id}&new=${u.conversion_factor}`)}
+                            >
+                              Koreksi Satuan
+                            </Button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleDeleteUnit(u.id)}
