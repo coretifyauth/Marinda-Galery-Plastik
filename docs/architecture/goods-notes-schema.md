@@ -133,7 +133,7 @@ transactions (tagihan AP, type=INBOUND)
 
 | Tabel | Fungsi | Terhubung ke |
 |---|---|---|
-| `ap_bill_goods_pools` (baru) | 1 baris per tagihan barang: `transaction_id` (PK, FK), `amount` (> 0, nilai bagian barang = kolam awal), `created_at`, `created_by`. Immutable | `transactions` |
+| `ap_bill_goods_pools` (baru) | 1 baris per tagihan barang: `transaction_id` (PK, FK), `amount` (>= 0 sejak 0078 — 0 = barang tidak ditagihkan; nilai bagian barang = kolam awal), `created_at`, `created_by`. Immutable | `transactions` |
 | `bill_pool_releases` (baru) | Pelepasan sisa kolam: `kind` (`pembulatan` / `uang_muka`), `amount` (> 0), `journal_entry_id` (wajib), `deposit_id` (hanya `uang_muka`). Immutable. Sisa kolam turun sebesar `amount` | `transactions`, `journal_entries`, `deposits` |
 | `goods_notes` (INBOUND) | `transaction_id` jadi **wajib untuk baris INBOUND baru** (dijaga trigger saat INSERT, bukan `NOT NULL`, karena baris `deferred` lama yang sudah dibatalkan tidak punya tagihan dan tabelnya immutable). `journal_entry_id` dan `source_ref` terisi (nomor `GRN` dari penomoran dokumen `goods_receipts`). `counterparty_id` tetap (supplier = supplier tagihan) | `transactions`, `counterparties` |
 | `goods_note_lines` (INBOUND) | `unit_cost` >= 0 (0 = barang gratis, sejak 0071; sebelumnya > 0). `discount_amount` per baris = diskon item + bagian diskon header yang diproratakan | — |
@@ -149,7 +149,7 @@ transactions (tagihan AP, type=INBOUND)
 
 | Aksi | RPC | Efek | Guard |
 |---|---|---|---|
-| Buat tagihan barang | `create_ap_bill_with_goods_pool` (baru) | Membungkus `create_transaction('INBOUND', …)`: baris debit pertama = Pembelian Belum Diterima sebesar bagian barang (`p_goods_amount`), lalu baris biaya tambahan/PPN seperti tagihan biasa, lawan Utang Usaha. Insert `ap_bill_goods_pools` di transaksi yang sama | `p_goods_amount > 0`; supplier valid |
+| Buat tagihan barang | `create_ap_bill_with_goods_pool` (baru) | Membungkus `create_transaction('INBOUND', …)`: baris debit pertama = Pembelian Belum Diterima sebesar bagian barang (`p_goods_amount`), lalu baris biaya tambahan/PPN seperti tagihan biasa, lawan Utang Usaha. Insert `ap_bill_goods_pools` di transaksi yang sama | `p_goods_amount >= 0` (0 sejak 0078, lihat bagian di bawah); supplier valid |
 | Catat barang masuk | `create_goods_receipt` (signature baru: `p_bill_id` menggantikan param supplier; `p_order_id` opsional) | (1) kunci baris tagihan (`pg_advisory_xact_lock`); (2) supplier dari tagihan; (3) diskon header diproratakan (`grn_prorate_discount`); (4) total nilai bersih ≤ sisa kolam; (5) jurnal Debit Persediaan / Kredit Pembelian Belum Diterima; (6) insert `goods_notes` + `goods_note_lines`, Kartu Stok +qty; (7) per item `inventory_add_billed(item, qty, net_unit_cost)` | Tagihan INBOUND, belum dibatalkan, punya kolam; PO (kalau ada) belum dibatalkan, supplier sama, qty ≤ sisa; `unit_cost > 0`; `assert_period_open` |
 | Batalkan barang masuk | `cancel_goods_receipt` (ditulis ulang) | Membalik jurnal (Debit Pembelian Belum Diterima / Kredit Persediaan), stok dan `avg_cost` dikurangi (rumus pembalikan nilai, sama dengan jalur tagihan lama), Kartu Stok kompensasi, insert `goods_note_cancellations`. Kolam otomatis kembali (diturunkan) | Stok item cukup dan nilai persediaan sisa cukup dibalik; belum ada retur atas item itu di tagihannya; periode terbuka |
 | Lepas sisa kolam | `release_ap_bill_pool` (baru) | `kind='pembulatan'`: Debit Beban Selisih Pembulatan / Kredit Pembelian Belum Diterima. `kind='uang_muka'`: jurnal Debit Uang Muka Pembelian / Kredit Pembelian Belum Diterima, lalu insert `deposits` (sumber = pelepasan kolam). Insert `bill_pool_releases` | Pembulatan: harus seluruh sisa kolam dan sisa < satuan pembulatan bank (`payment_rounding_unit('BANK')`, default Rp1). Uang muka: `amount ≤ min(sisa, dibayar − terpakai)`, dengan dibayar = pembayaran + uang muka aktif yang diterapkan ke tagihan itu, terpakai = nilai bersih barang masuk aktif |
@@ -275,6 +275,20 @@ Tidak diubah karena sudah benar untuk nilai 0: `create_goods_issue`, `cancel_ar_
 
 App: form barang masuk, koreksi, dan terima dari PO memakai `allowZeroCost`; validasi Zod/`calc.ts` hanya menolak negatif. POS membuang penanda lama `costUnknown` (stok ber-`avg_cost` 0 dulu dianggap "harga pokok belum diketahui" dan gak bisa dijual).
 
+## Tagihan Barang Rp0 (0078)
+
+Migration: `supabase/migrations/0078_tagihan_barang_nol.sql`, tes `supabase/tests/tagihan-barang-nol/test-0078.sql`. Konsep bisnis: `docs/domain/accounts-payable.md` submodule "Tagihan Dulu, Barang Menyusul" (barang yang tidak ditagihkan). ERD tidak berubah.
+
+**Keputusan:** barang masuk wajib punya tagihan (0058), jadi barang yang tidak ditagihkan sama sekali butuh tagihan barang Rp0 sebagai wadah. `create_transaction` sengaja TIDAK diubah (dipakai invoice AR dan tagihan langsung yang tetap wajib > 0); cabang Rp0 ditangani di `create_ap_bill_with_goods_pool`.
+
+| Objek | Perubahan |
+|---|---|
+| CHECK `transactions_amount_check` | `amount > 0 or (type = 'INBOUND' and amount = 0)` |
+| CHECK `ap_bill_goods_pools_amount_check` | `amount >= 0` |
+| `create_ap_bill_with_goods_pool` | `p_goods_amount = 0` + ada biaya tambahan → baris Pembelian Belum Diterima dilewati, sisanya lewat `create_transaction`. `p_goods_amount = 0` tanpa biaya → jurnal memo (`create_journal_entry`, semua baris 0), insert `transactions` langsung (`amount = outstanding = 0`, tanpa `transaction_lines`, PPN diabaikan), `recompute_transaction_status` → `lunas` |
+| View `ap_bill_goods_pool_status` | Kolom baru `has_active_receipt` (di akhir). App menampilkan tagihan di pilihan Barang Masuk kalau `remaining > 0` ATAU (`pool_amount = 0` dan belum ada barang masuk aktif) |
+
+`transaction_lines.amount` tetap > 0. Barang berharga ke tagihan Rp0 ditolak guard sisa kolam yang sudah ada di `create_goods_receipt`.
 
 ## Siapa Boleh Apa
 

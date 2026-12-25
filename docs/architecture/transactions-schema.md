@@ -28,7 +28,7 @@ Piutang timbul dan utang timbul disimpan di 1 tabel generic `transactions`, dibe
 | `type` | `OUTBOUND` (piutang) / `INBOUND` (utang) | Satu-satunya pembeda arah; menentukan debit/kredit mana yang kena Piutang Usaha vs Utang Usaha |
 | `counterparty_id` | Pihak terkait | `OUTBOUND` wajib pihak berperan pelanggan, `INBOUND` wajib pihak berperan pemasok — dicek otomatis, gak bisa salah pilih |
 | `date` / `due_date` | Tanggal transaksi & jatuh tempo | `due_date` dihitung sekali dari termin pembayaran pihak terkait **saat transaksi dibuat**, disimpan sebagai snapshot — kalau terminnya berubah belakangan, transaksi lama gak ikut geser |
-| `amount` | Nilai total transaksi | Harus lebih dari 0 |
+| `amount` | Nilai total transaksi | Harus lebih dari 0, kecuali tagihan barang AP (INBOUND) boleh 0 untuk barang yang tidak ditagihkan (0078, lihat `goods-notes-schema.md`) |
 | `outstanding` / `returned` | Sisa tagihan riil / total nilai retur | Kolom turunan, dihitung ulang otomatis tiap ada kejadian yang mempengaruhi (pembayaran, retur, dst) — gak pernah diisi manual |
 | `status` | lunas / sebagian / belum / dibatalkan | Turunan juga, gak pernah di-set manual |
 | `origin` | `financial_only` / `order` / `goods_movement` | Asal-usul transaksi: murni catatan finansial, lahir dari Order (SO/PO), atau dari pergerakan barang fisik di luar Order |

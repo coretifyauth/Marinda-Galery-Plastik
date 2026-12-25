@@ -19,6 +19,8 @@ export type ApBillPool = {
   open_age_days: number | null;
   /** Jumlah Koreksi Tagihan (sudah termasuk di pool_amount). */
   adjustment_amount: number;
+  /** Ada barang masuk aktif dari tagihan ini (migration 0078) -- penanda kolam Rp0 yang barangnya sudah dicatat. */
+  has_active_receipt: boolean;
 };
 
 export type ApBillPoolRelease = {
@@ -31,7 +33,7 @@ export type ApBillPoolRelease = {
 };
 
 const POOL_COLUMNS =
-  "bill_id, counterparty_id, supplier_name, bill_ref, bill_date, bill_status, pool_amount, received_value, released_amount, remaining, open_age_days, adjustment_amount";
+  "bill_id, counterparty_id, supplier_name, bill_ref, bill_date, bill_status, pool_amount, received_value, released_amount, remaining, open_age_days, adjustment_amount, has_active_receipt";
 
 export async function fetchPool(billId: string): Promise<ApBillPool | null> {
   const { data, error } = await supabase
@@ -54,12 +56,14 @@ export async function fetchPoolReleases(billId: string): Promise<ApBillPoolRelea
 }
 
 // Tagihan barang yang kolamnya masih punya sisa (belum dibatalkan) -- pilihan form barang masuk. Tertua dulu.
+// Tagihan barang Rp0 (barang tidak ditagihkan, migration 0078) sisanya selalu 0, jadi ikut ditampilkan selama belum
+// ada barang masuk aktif darinya.
 export async function fetchOpenPoolBills(supplierId?: string): Promise<ApBillPool[]> {
   let query = supabase
     .from("ap_bill_goods_pool_status")
     .select(POOL_COLUMNS)
     .neq("bill_status", "dibatalkan")
-    .gt("remaining", 0)
+    .or("remaining.gt.0,and(pool_amount.eq.0,has_active_receipt.eq.false)")
     .order("bill_date", { ascending: true });
   if (supplierId) query = query.eq("counterparty_id", supplierId);
   const { data, error } = await query;

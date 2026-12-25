@@ -136,7 +136,10 @@ export function NewApBillWithGoodsView() {
     setFormError(null);
     if (!supplierId) return setFormError("Pilih supplier");
     if (!billDate) return setFormError("Tanggal wajib diisi");
-    if (goods <= 0) return setFormError("Nilai barang di nota harus lebih dari 0");
+    if (goodsAmount.trim() === "") {
+      return setFormError("Nilai barang di nota wajib diisi -- isi 0 kalau barangnya memang tidak ditagihkan");
+    }
+    if (goods < 0) return setFormError("Nilai barang di nota gak boleh negatif");
     if (Math.abs(goods * 100 - Math.round(goods * 100)) > 1e-6) return setFormError("Nilai barang maksimal 2 desimal");
     if (!defaultAccounts["ap.payable"]?.id) return setFormError("Default Akun Utang Usaha belum diset");
     if (!defaultAccounts["inventory.purchase_not_received"]?.id) {
@@ -205,6 +208,10 @@ export function NewApBillWithGoodsView() {
                   value={goodsAmount}
                   onChange={(e) => setGoodsAmount(e.target.value)}
                 />
+                <p className="text-xs text-slate-500">
+                  Isi 0 kalau barangnya memang tidak ditagihkan supplier (bonus/gratis). Barangnya nanti dicatat di Barang
+                  Masuk dengan harga Rp0.
+                </p>
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="supplier_document_ref">Nomor Nota Supplier (opsional)</Label>

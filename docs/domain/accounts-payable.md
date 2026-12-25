@@ -54,12 +54,14 @@ Struktur AP mirror persis AR (Customer jadi Supplier, invoice jadi bill, tapi pa
   - Sisa yang **belum dibayar** — secara bisnis ini koreksi utang (nota kredit dari supplier), ditutup lewat Koreksi Tagihan yang menurunkan utang dan kolam sekaligus.
 - **Pembatalan barang masuk** membalik jurnalnya (Debit Pembelian Belum Diterima, Kredit Persediaan), mengurangi stok, dan mengembalikan kolam. Ditolak kalau stok item itu gak cukup lagi dikurangi, atau barang masuk itu sudah diretur; kasus itu pakai Koreksi Barang Masuk. **Pembatalan tagihan barang** hanya boleh kalau gak ada pembayaran aktif maupun retur dan semua barang masuknya sudah dibatalkan.
 - **Retur ke supplier** atas barang masuk selalu mengenai tagihan induknya (satu), jadi gak ada pertanyaan "tagihan mana yang dikurangi".
+- **Barang yang tidak ditagihkan** (bonus/gratis yang dikirim tanpa kiriman berbayar untuk ditumpangi) dicatat lewat tagihan barang bernilai barang **Rp0** sebagai wadahnya. Tagihan seperti ini gak menimbulkan utang, jadi langsung lunas dan jurnalnya jurnal memo tanpa baris (gak ada akun yang bergerak). Barangnya dicatat di barang masuk dari tagihan itu dengan harga Rp0 — stok bertambah, nilai persediaan tetap (lihat `docs/domain/inventory.md` submodule "Barang Gratis (Harga Pokok Rp0)"). Kalau supplier tetap menagih ongkos kirimnya, ongkos itu diisi sebagai biaya tambahan dan tagihannya sebesar ongkos saja; bagian barangnya tetap Rp0.
 - **Nota telat = barang belum bisa dicatat.** Stok sistem baru bertambah saat barang masuk dibuat, dan barang masuk butuh tagihan. Kalau nominal belum pasti, tagihan boleh dibuat dari nominal perkiraan; nota yang beda dikoreksi lewat Koreksi Tagihan.
 
 **Aturan Bisnis**
 - Setiap barang masuk wajib punya tepat satu tagihan barang aktif, dan supplier barang masuk harus sama dengan supplier tagihan.
 - Jumlah nilai bersih barang masuk (setelah diskon) dari satu tagihan gak boleh melebihi kolam tagihan itu — lebih dari itu ditolak.
-- Harga tiap baris barang masuk wajib diisi; gak ada harga perkiraan atau harga 0.
+- Harga tiap baris barang masuk wajib diisi; gak ada harga perkiraan. Harga 0 hanya untuk barang yang memang gratis.
+- Tagihan barang bernilai barang Rp0 hanya menampung barang gratis: barang berharga yang dicatat dari situ ditolak karena melebihi kolam (Rp0), dan harus ditagih lewat tagihan lain. Nilai barang negatif ditolak. Tagihan langsung dan invoice ke pelanggan tetap wajib lebih dari 0.
 - Hanya bagian yang sudah dibayar yang boleh dilepas ke Uang Muka. Sisa yang belum dibayar gak boleh "dihilangkan" lewat jalur ini.
 - Tagihan barang yang dibatalkan gak boleh meninggalkan barang masuk aktif.
 - Selisih nilai setelah stok sudah bergerak (nota ternyata lebih mahal dari perkiraan, barangnya sudah terjual) dikoreksi lewat Koreksi Tagihan untuk menaikkan nilainya, lalu Koreksi Barang Masuk untuk harganya.
@@ -70,6 +72,7 @@ Struktur AP mirror persis AR (Customer jadi Supplier, invoice jadi bill, tapi pa
 - Nota Rp10 juta, belum dibayar sama sekali, barang datang Rp4 juta → kolam Rp6 juta, utang tetap Rp10 juta sampai dibayar.
 - Nota Rp10 juta, dibayar Rp7 juta, barang terpakai Rp4 juta, sisa Rp6 juta gak jadi dikirim → paling banyak Rp3 juta (dibayar Rp7 juta dikurangi terpakai Rp4 juta) dilepas ke Uang Muka; Rp3 juta sisanya menunggu nota kredit.
 - Nota Rp10.000.000, tiga barang masuk berjumlah Rp9.999.999,60 → sisa Rp0,40 dilepas ke Beban Selisih Pembulatan.
+- Supplier mengirim 10 pak sedotan sebagai bonus tanpa nota berbayar → tagihan barang Rp0 (langsung lunas, jurnal memo), lalu barang masuk 10 pak @Rp0 dari tagihan itu; stok naik 10 pak, harga rata-rata turun karena tercampur barang bernilai 0.
 - Barang masuk Rp6,5 juta padahal sisa kolam Rp6 juta (harga naik) → ditolak dari tagihan itu; kirimannya dicatat dari tagihan lain, atau dipecah menjadi dua barang masuk dari dua nota.
 
 **Common Mistakes**

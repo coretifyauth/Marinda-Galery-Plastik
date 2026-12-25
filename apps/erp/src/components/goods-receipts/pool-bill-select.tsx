@@ -34,7 +34,8 @@ export function PoolBillSelect({
       <option value="">{loading ? "Memuat tagihan..." : bills.length === 0 ? "Belum ada tagihan barang yang masih punya barang belum diterima" : "Pilih tagihan barang"}</option>
       {bills.map((b) => (
         <option key={b.bill_id} value={b.bill_id}>
-          {b.bill_ref} — {b.supplier_name ?? "-"} — belum diterima {rp(b.remaining)}
+          {b.bill_ref} — {b.supplier_name ?? "-"} —{" "}
+          {b.pool_amount === 0 ? "barang tidak ditagihkan (Rp0)" : `belum diterima ${rp(b.remaining)}`}
           {b.open_age_days != null && b.open_age_days > 0 ? ` (${b.open_age_days} hari)` : ""}
         </option>
       ))}
