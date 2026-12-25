@@ -6,7 +6,7 @@ const rp = (n: number) => `Rp${n.toLocaleString("id-ID", { maximumFractionDigits
 
 /** Keterangan di bawah field "Jumlah dibayar" form pelunasan AR/AP -- apa yang bakal dicatat
  * record_payment untuk nominal yang diketik (lunas / lunas dengan pembulatan / cicilan / ditolak).
- * Konsep: docs/domain/accounts-payable.md submodule "Selisih Pembulatan Pelunasan". */
+ * Konsep: docs/system.md submodule "Selisih Pembulatan Pelunasan". */
 export function PaymentPreviewNote({
   preview,
   remaining,

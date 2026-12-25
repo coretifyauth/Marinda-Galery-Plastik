@@ -547,7 +547,7 @@ export default function CheckoutPage() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [extraLines, setExtraLines] = useState<ExtraLine[]>([]);
   // Diskon manual kasir (Rp, 1 nominal per transaksi) -- ditumpuk di atas diskon otomatis.
-  // Ref: docs/domain/pos.md submodule "Diskon Manual Kasir". Direset tiap keranjang kosong
+  // Ref: docs/system.md submodule "Diskon Manual Kasir". Direset tiap keranjang kosong
   // (lihat commitCart) biar gak kebawa ke pelanggan berikutnya.
   const [manualDiscount, setManualDiscount] = useState("");
   // Pilihan Program per baris keranjang (kunci = item|satuan): undefined = otomatis (termurah buat
@@ -732,7 +732,7 @@ export default function CheckoutPage() {
   const total = itemTotal + extraTotal + taxAmount;
 
   // Kembalian & selisih pembulatan -- PRATINJAU aturan create_pos_sale (server hitung ulang).
-  // Ref: docs/domain/pos.md submodule "Kembalian & Selisih Pembulatan Kasir".
+  // Ref: docs/system.md submodule "Kembalian & Selisih Pembulatan Kasir".
   const roundingUnits = roundingUnitsQuery.data ?? DEFAULT_ROUNDING_UNITS;
   const tenderedNum = cashReceived.trim() === "" ? null : Number(cashReceived);
   const suggestedChange = tenderedNum != null ? defaultChangeGiven(total, tenderedNum, roundingUnits.TUNAI) : 0;
@@ -783,7 +783,7 @@ export default function CheckoutPage() {
 
   // Scan: kode satuan dulu (satuan persis), baru kode barang (satuan jual default, fallback
   // satuan dasar). Harga & qty_sold tetap dalam satuan itu -- konversi ke satuan dasar baru
-  // terjadi pas checkout() manggil create_pos_sale. Ref: docs/domain/inventory.md submodule
+  // terjadi pas checkout() manggil create_pos_sale. Ref: docs/system.md submodule
   // "Kode Scan Barang".
   function handleScanSubmit(e: FormEvent) {
     e.preventDefault();

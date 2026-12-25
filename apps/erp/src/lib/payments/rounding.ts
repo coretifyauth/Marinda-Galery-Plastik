@@ -2,7 +2,7 @@ import { supabase } from "@/lib/supabase/client";
 
 // Pratinjau aturan pelunasan record_payment (supabase/migrations/0054_payment_rounding.sql) --
 // angka otoritatif tetap dihitung server, ini cuma buat nampilin ke user sebelum submit.
-// Konsep: docs/domain/accounts-payable.md submodule "Selisih Pembulatan Pelunasan".
+// Konsep: docs/system.md submodule "Selisih Pembulatan Pelunasan".
 
 export type PaymentMethod = "TUNAI" | "BANK";
 export type RoundingUnits = Record<PaymentMethod, number>;

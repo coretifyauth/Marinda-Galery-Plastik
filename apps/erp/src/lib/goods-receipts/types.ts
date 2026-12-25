@@ -1,6 +1,6 @@
 // Tipe barang masuk (goods_notes INBOUND) untuk daftar & detail. Sumber: view goods_receipts_overview
 // (migration 0059; status turunan aktif/dibatalkan) + goods_note_lines (nilai baris dihitung sama dengan yang dijurnal).
-// Barang masuk SELALU dibuat dari tepat satu tagihan barang (lihat docs/domain/inventory.md "Barang Masuk dari Tagihan").
+// Barang masuk SELALU dibuat dari tepat satu tagihan barang (lihat docs/system.md "Barang Masuk dari Tagihan").
 
 export type GoodsReceiptStatus = "aktif" | "dibatalkan";
 

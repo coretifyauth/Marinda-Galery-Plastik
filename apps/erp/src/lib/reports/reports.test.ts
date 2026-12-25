@@ -12,7 +12,7 @@ import { computeCashFlow, classifyInvestingFinancing, computedEndingCash, isCash
 import type { EntryLine } from "./types";
 
 /**
- * Fixture = contoh angka lengkap di `docs/domain/financial-reports.md`
+ * Fixture = contoh angka lengkap di `docs/system.md`
  * ("Contoh Angka Lengkap, 1 Periode, Tervalidasi End-to-End"), bukan data
  * acak — jadi hasil tes ini langsung ke-cross-check ke angka yang udah
  * divalidasi manual di domain doc. Modal awal + Kas 10.000.000 diposting

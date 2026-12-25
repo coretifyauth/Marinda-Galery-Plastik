@@ -22,6 +22,7 @@ import { todayLocal } from "@/lib/dates";
 import { ItemPicker } from "@/components/pickers/item-picker";
 import { useItemCache } from "@/lib/pickers/use-item-cache";
 import { CounterpartyPicker } from "@/components/pickers/counterparty-picker";
+import { allocateManualDiscount, manualDiscountError } from "@/lib/sales/manual-discount";
 
 type LineInput = {
   item_id: string;
@@ -47,15 +48,17 @@ export default function NewSalesOrderPage() {
   const [soDate, setSoDate] = useState("");
   const [expectedDate, setExpectedDate] = useState("");
   const [lines, setLines] = useState<LineInput[]>([emptyLine()]);
+  const [manualDiscount, setManualDiscount] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const draft = useFormDraft(
     "sales-orders/new",
-    { customerId, soDate, expectedDate, lines },
+    { customerId, soDate, expectedDate, lines, manualDiscount },
     (d) => {
       setCustomerId(d.customerId);
       setSoDate(d.soDate);
       setExpectedDate(d.expectedDate);
       setLines(d.lines);
+      setManualDiscount(d.manualDiscount ?? "");
     },
     !checkingSession
   );
@@ -166,22 +169,35 @@ export default function NewSalesOrderPage() {
     0
   );
   const totalDiscount = linesWithBundle.reduce((sum, l) => sum + l.combinedDiscount, 0);
-  const totalValue = grossValue - totalDiscount;
+  const totalAfterProgram = grossValue - totalDiscount;
+  // Diskon manual (0079): nominal per SO, ditumpuk di atas Program, dibagi ke nilai net tiap baris.
+  const manualValue = Number(manualDiscount) || 0;
+  const manualError = manualDiscountError(manualValue, totalAfterProgram);
+  const manualShares = allocateManualDiscount(
+    manualError ? 0 : manualValue,
+    linesWithBundle.map((l) => Math.max((parseFloat(l.qty_ordered) || 0) * l.sendUnitPrice - l.sendDiscount, 0))
+  );
+  const totalValue = totalAfterProgram - (manualError ? 0 : manualValue);
 
   function handleCreate(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
+    if (manualError) {
+      setFormError(manualError);
+      return;
+    }
 
     const parsed = createSalesOrderSchema.safeParse({
       customer_id: customerId,
       so_date: soDate,
       expected_date: expectedDate || undefined,
-      lines: linesWithBundle.map((l) => ({
+      lines: linesWithBundle.map((l, i) => ({
         item_id: l.item_id,
         qty_ordered: l.qty_ordered,
         unit_price: String(l.sendUnitPrice),
         program_id: l.programId ?? undefined,
         discount_amount: l.sendDiscount,
+        manual_discount_amount: manualShares[i],
       })),
     });
     if (!parsed.success) {
@@ -199,7 +215,7 @@ export default function NewSalesOrderPage() {
   const canWrite = roles.includes("admin") || roles.includes("accountant");
   // Cuma barang yang punya minimal 1 item_units berharga yang bisa dipesan lewat form ini --
   // harga wajib otomatis dari item_units.price, gak ada lagi jalur input manual (lihat
-  // docs/domain/inventory.md submodule "Satuan Jual & Harga").
+  // docs/system.md submodule "Satuan Jual & Harga").
   return (
     <div className="flex w-full flex-1 flex-col gap-6">
       <BackLink href="/sales-orders" label="Kembali ke Sales Order" />
@@ -311,6 +327,31 @@ export default function NewSalesOrderPage() {
               <div className="flex items-center justify-between text-sm text-emerald-600">
                 <span>Diskon</span>
                 <span className="font-mono">-Rp{totalDiscount.toLocaleString("id-ID")}</span>
+              </div>
+            )}
+            <div className="mt-3 flex flex-col gap-1.5">
+              <Label htmlFor="manual_discount">Diskon Manual (Rp, opsional)</Label>
+              <Input
+                id="manual_discount"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="0"
+                value={manualDiscount}
+                onChange={(e) => setManualDiscount(e.target.value)}
+              />
+              {manualError ? (
+                <p className="text-xs text-red-600">{manualError}</p>
+              ) : (
+                <p className="text-xs text-slate-500">
+                  Potongan nego per pesanan, di atas diskon Program. Ikut terbagi ke tiap pengiriman sesuai qty yang dikirim.
+                </p>
+              )}
+            </div>
+            {!manualError && manualValue > 0 && (
+              <div className="mt-2 flex items-center justify-between text-sm text-emerald-600">
+                <span>Diskon Manual</span>
+                <span className="font-mono">-Rp{manualValue.toLocaleString("id-ID")}</span>
               </div>
             )}
             <p className="mt-2 text-sm text-slate-500">Nilai Pesanan</p>

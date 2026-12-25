@@ -9,6 +9,8 @@ export const giLineSchema = z.object({
   /** Program Harga & Diskon yang dipakai baris ini (snapshot). Baris dari Sales Order memakai Program di baris SO-nya. */
   program_id: z.string().uuid().optional(),
   discount_amount: z.coerce.number().nonnegative().optional(),
+  /** Bagian diskon manual (0079): SO = ikut qty kirim, jual langsung = dibagi proporsional. */
+  manual_discount_amount: z.coerce.number().nonnegative().optional(),
 });
 
 export const createGoodsIssueSchema = z.object({

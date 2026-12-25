@@ -34,7 +34,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
         return;
       }
 
-      // Gate onboarding (2026-09-15, lihat docs/domain/chart-of-accounts.md submodule
+      // Gate onboarding (2026-09-15, lihat docs/system.md submodule
       // "Onboarding / Setup Awal"): app_settings kosong = COA + config wajib belum ada,
       // hampir semua RPC transaksi bakal gagal kalau dipakai dalam kondisi ini. Semua yang
       // lolos hasErpAccess di atas sudah pasti admin/master (lihat ERP_ALLOWED_ROLES), jadi

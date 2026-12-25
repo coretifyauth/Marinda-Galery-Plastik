@@ -1,6 +1,6 @@
 ---
 name: customize-template
-description: Onboarding sekali-jalan buat owner baru yang generate repo dari template custom-erp ini — interview jenis bisnis, tentuin modul dari Domain Roadmap yang dipakai/dibuang, sesuaikan Chart of Accounts seed, putuskan nasib riwayat scope-debt/brief project asal. Gunakan sekali di awal setelah "Use this template", bukan buat fitur baru rutin (itu skill `new-feature`).
+description: Onboarding sekali-jalan buat owner baru yang generate repo dari template custom-erp ini — interview jenis bisnis, tentuin modul dari Domain Roadmap yang dipakai/dibuang, sesuaikan Chart of Accounts seed, putuskan nasib riwayat brief project asal. Gunakan sekali di awal setelah "Use this template", bukan buat fitur baru rutin (itu skill `new-feature`).
 ---
 
 # Customize Template
@@ -36,19 +36,19 @@ sekali isi:
 ### 3. Jalankan Setup Awal (bukan lagi edit seed migration)
 
 Login sebagai admin pertama (dibuat manual lewat database, lihat
-`docs/architecture/coa-schema.md` submodule "Registrasi & Manajemen User"), buka `/setup` —
+`docs/schema.md` submodule "Registrasi & Manajemen User"), buka `/setup` —
 wizard ini otomatis nerapin template COA dagang/jasa generik (31 akun) + 19 Default Akun +
 Daftar Jenis Dokumen, admin cuma isi identitas usaha & status pajak. Kalau bisnis owner
 butuh akun tambahan di luar template (manufaktur: WIP/raw material, dst) — tambahin lewat
 `/accounts/new` (kode di-generate otomatis) SETELAH setup selesai, bukan edit seed migration
-manapun (gak ada lagi seed COA buat diedit — lihat `docs/domain/chart-of-accounts.md`
+manapun (gak ada lagi seed COA buat diedit — lihat `docs/system.md`
 submodule "Onboarding / Setup Awal").
 
-### 4. Putuskan nasib docs/domain & riwayat memory
+### 4. Putuskan nasib docs/system.md & riwayat memory
 
-- `docs/domain/*.md`: knowledge akuntansi per modul, generic — pertahankan, kecuali
-  modulnya emang gak dipakai (hapus file, update `docs/brief.md`).
-- `memory/scope-debt/*.md` + narrative section `memory/brief.md`: riwayat keputusan
+- `docs/system.md`: knowledge akuntansi per modul, generic — pertahankan, kecuali
+  modulnya emang gak dipakai (hapus file, update `docs/system.md`).
+- `memory/brief.md` + `docs/system.md` §10: riwayat keputusan
   development template ASAL, bukan punya project baru. Tanya user: kosongin (fresh start)
   atau pertahankan sebagai referensi historis? Kalau dikosongin, hapus isi folder + reset
   section terkait di `memory/brief.md`, jangan hapus strukturnya.

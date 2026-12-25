@@ -37,9 +37,24 @@ export type GoodsIssueForInvoice = {
     // Cuma keisi kalau line ini fulfillment dari Sales Order -- itu satu-satunya tempat harga
     // jual per item ketracking (order_lines.unit_price). Jalur jual langsung (walk-in,
     // order_line_id null) gak punya harga per item di mana pun, invoice-nya cuma nyimpen total
-    // lump-sum per kategori (ar_invoice_credit_lines) -- lihat docs/domain/print-templates.md
+    // lump-sum per kategori (ar_invoice_credit_lines) -- lihat docs/system.md
     // submodule "Harga Per Item".
     order_line_id?: string | null;
     order_lines?: { unit_price: number } | null;
+    /** Harga per satuan dasar yang tercatat di baris (jalur POS); jalur SO memakai order_lines.unit_price. */
+    unit_price?: number | null;
+    discount_amount?: number;
+    manual_discount_amount?: number;
   }[];
 };
+
+/**
+ * Nilai NET satu baris barang keluar (harga x qty - diskon Program - diskon manual), atau null kalau
+ * harganya gak tercatat. Dasar nominal retur otomatis: retur dihargai sebesar yang benar-benar dibayar.
+ */
+export function goodsLineNet(l: GoodsIssueForInvoice["goods_note_lines"][number]): number | null {
+  const price = l.unit_price ?? l.order_lines?.unit_price ?? null;
+  if (price == null) return null;
+  return Math.max(price * l.qty - Number(l.discount_amount ?? 0) - Number(l.manual_discount_amount ?? 0), 0);
+}
+

@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase/client";
 
 // Kolam tagihan barang (view ap_bill_goods_pool_status, migration 0057): nilai bagian barang tagihan yang menunggu
-// barang masuk. sisa = pool - nilai barang masuk aktif - pelepasan. Lihat docs/domain/accounts-payable.md
+// barang masuk. sisa = pool - nilai barang masuk aktif - pelepasan. Lihat docs/system.md
 // submodule "Tagihan Dulu, Barang Menyusul (Kolam Tagihan)".
 export type ApBillPool = {
   bill_id: string;

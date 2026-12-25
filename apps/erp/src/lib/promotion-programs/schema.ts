@@ -2,7 +2,7 @@ import { z } from "zod";
 import { supabase } from "@/lib/supabase/client";
 import type { Program } from "./resolve";
 
-/** Ref: docs/domain/promotion-programs.md, docs/architecture/promotion-programs-schema.md. */
+/** Ref: docs/system.md, docs/schema.md. */
 
 const PROGRAM_SELECT =
   "id, name, audience, starts_on, ends_on, archived_at, " +

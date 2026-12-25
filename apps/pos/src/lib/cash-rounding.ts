@@ -1,6 +1,6 @@
 /** Hitungan kembalian & selisih pembulatan kasir -- PRATINJAU dari aturan create_pos_sale
  * (supabase/migrations/0054_payment_rounding.sql); angka otoritatif tetap dihitung ulang server.
- * Konsep: docs/domain/pos.md submodule "Kembalian & Selisih Pembulatan Kasir".
+ * Konsep: docs/system.md submodule "Kembalian & Selisih Pembulatan Kasir".
  * Semua hitungan dalam sen (integer) biar gak kena error float (total PPN bisa ada sen-nya). */
 
 export type RoundingUnits = { TUNAI: number; BANK: number };

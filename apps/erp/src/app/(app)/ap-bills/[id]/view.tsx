@@ -103,7 +103,7 @@ export function ApBillDetailView({ id }: { id: string }) {
   const [cancellingPayment, setCancellingPayment] = useState<PaymentRow | null>(null);
   const [cancellingReturn, setCancellingReturn] = useState<CreditNoteDetail | null>(null);
   const [cancellingRefund, setCancellingRefund] = useState<{ id: string; source_ref: string; amount: number } | null>(null);
-  // Kolam barang (null kalau bukan tagihan barang) -- lihat docs/domain/accounts-payable.md "Tagihan Dulu, Barang Menyusul".
+  // Kolam barang (null kalau bukan tagihan barang) -- lihat docs/system.md "Tagihan Dulu, Barang Menyusul".
   const poolQuery = usePool(id);
 
   const load = useCallback(async () => {
@@ -247,7 +247,7 @@ export function ApBillDetailView({ id }: { id: string }) {
     { key: "retur", label: "Barang Kurang / Retur", badge: creditNotes.length },
     // Opsi C (Tulis-jadi-Beban / purchase_writeoffs) DICABUT -- barang rusak yang supplier
     // tolak kompensasi sekarang lewat stock_opname generic, bukan RPC khusus AP.
-    // Tukar Barang (Opsi B) juga dicabut 2026-11-02 -- lihat docs/domain/accounts-payable.md.
+    // Tukar Barang (Opsi B) juga dicabut 2026-11-02 -- lihat docs/system.md.
   ];
 
   const detailGroups = [

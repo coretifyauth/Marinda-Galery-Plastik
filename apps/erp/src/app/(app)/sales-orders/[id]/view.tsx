@@ -51,7 +51,7 @@ export function SalesOrderDetailView({ id }: { id: string }) {
     const { data: soData, error: soErr } = await supabase
       .from("orders")
       .select(
-        "id, counterparty_id, order_date, expected_date, source_ref, created_at, cancelled_at, counterparties(name), order_lines(id, item_id, qty_ordered, unit_price, items(name, uom), goods_note_lines(qty, goods_notes(transactions(status))))"
+        "id, counterparty_id, order_date, expected_date, source_ref, created_at, cancelled_at, counterparties(name), order_lines(id, item_id, qty_ordered, unit_price, manual_discount_amount, items(name, uom), goods_note_lines(qty, goods_notes(transactions(status))))"
       )
       .eq("id", id)
       .eq("direction", "SALE")
@@ -126,6 +126,7 @@ export function SalesOrderDetailView({ id }: { id: string }) {
   const status = soStatus(so);
   const canWrite = roles.includes("admin") || roles.includes("accountant");
   const canFulfill = canWrite && status !== "FULLY_FULFILLED" && status !== "CANCELLED";
+  const hasManual = so.order_lines.some((l) => Number(l.manual_discount_amount ?? 0) > 0);
   const canCancel = canWrite && status === "OPEN";
 
   const detailGroups = [
@@ -182,6 +183,7 @@ export function SalesOrderDetailView({ id }: { id: string }) {
                 <th className="px-4 py-2 text-right">Qty Pesan</th>
                 <th className="px-4 py-2 text-right">Qty Terkirim</th>
                 <th className="px-4 py-2 text-right">Harga/Unit</th>
+                {hasManual && <th className="px-4 py-2 text-right">Diskon Manual</th>}
               </tr>
             </thead>
             <tbody>
@@ -199,6 +201,13 @@ export function SalesOrderDetailView({ id }: { id: string }) {
                       <ItemQty itemId={l.item_id} qty={issued} uom={l.items.uom} />
                     </td>
                     <td className="px-4 py-2 text-right font-mono">{l.unit_price.toLocaleString("id-ID")}</td>
+                    {hasManual && (
+                      <td className="px-4 py-2 text-right font-mono text-emerald-600">
+                        {Number(l.manual_discount_amount ?? 0) > 0
+                          ? `-${Number(l.manual_discount_amount).toLocaleString("id-ID")}`
+                          : "-"}
+                      </td>
+                    )}
                   </tr>
                 );
               })}

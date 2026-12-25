@@ -4,7 +4,7 @@ vi.mock("@/lib/supabase/client", () => ({ supabase: {} }));
 
 import { previewPayment, roundingBounds } from "./rounding";
 
-// Skenario persis docs/domain/accounts-payable.md & accounts-receivable.md submodule
+// Skenario persis docs/system.md & accounts-receivable.md submodule
 // "Selisih Pembulatan Pelunasan".
 describe("previewPayment -- AP (INBOUND)", () => {
   const remaining = 387239.4;

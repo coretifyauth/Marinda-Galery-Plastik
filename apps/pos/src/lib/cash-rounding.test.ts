@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bankCharge, defaultChangeGiven, settleCash } from "./cash-rounding";
 
-// Skenario persis docs/domain/pos.md submodule "Kembalian & Selisih Pembulatan Kasir".
+// Skenario persis docs/system.md submodule "Kembalian & Selisih Pembulatan Kasir".
 describe("kasir tunai (satuan Rp100)", () => {
   it("uang pas -> tanpa selisih", () => {
     expect(defaultChangeGiven(12350, 12350, 100)).toBe(0);

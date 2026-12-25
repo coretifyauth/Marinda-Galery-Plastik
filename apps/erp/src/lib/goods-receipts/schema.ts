@@ -11,7 +11,7 @@ export const grnLineSchema = z.object({
     .refine((n) => Math.abs(n * 1000 - Math.round(n * 1000)) < 1e-6, "Qty maksimal 3 desimal"),
   unit_cost: z.coerce
     .number()
-    // 0 = barang gratis/bonus dari supplier (sesuai nota), lihat docs/domain/inventory.md
+    // 0 = barang gratis/bonus dari supplier (sesuai nota), lihat docs/system.md
     .nonnegative("Harga gak boleh negatif")
     .refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, "Harga maksimal 2 desimal"),
   // Diskon item (Rupiah, per baris). Diskon tambahan level dokumen = discount_amount di bawah.
@@ -19,7 +19,7 @@ export const grnLineSchema = z.object({
 });
 
 // Barang masuk SELALU dari tepat satu tagihan barang (kolam). Supplier mengikuti tagihan; Purchase Order opsional
-// (kalau ada, supplier PO harus sama dengan supplier tagihan) -- lihat docs/domain/inventory.md.
+// (kalau ada, supplier PO harus sama dengan supplier tagihan) -- lihat docs/system.md.
 export const createGoodsReceiptSchema = z.object({
   bill_id: z.string().uuid("Pilih tagihan barang"),
   order_id: z.string().uuid("Pilih purchase order").optional(),

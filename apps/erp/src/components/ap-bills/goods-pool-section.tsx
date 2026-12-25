@@ -21,7 +21,7 @@ type ReleaseKind = "pembulatan" | "uang_muka";
 /**
  * Bagian "Kolam Barang" di detail tagihan barang: nilai barang di nota yang menunggu barang masuk. Menampilkan sisa
  * kolam, barang masuk yang sudah dibuat dari tagihan ini, pelepasan sisa (pembulatan / uang muka), dan form pelepasan.
- * Alokasi barang masuk ke kolam gak berjurnal sendiri -- lihat docs/domain/accounts-payable.md.
+ * Alokasi barang masuk ke kolam gak berjurnal sendiri -- lihat docs/system.md.
  */
 export function GoodsPoolSection({
   billId,

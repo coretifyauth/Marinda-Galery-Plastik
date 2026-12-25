@@ -7,6 +7,8 @@ export const soLineSchema = z.object({
   /** Program Harga & Diskon yang dipakai baris ini (snapshot). Harga tetap Program sudah masuk ke unit_price. */
   program_id: z.string().uuid().optional(),
   discount_amount: z.coerce.number().nonnegative().optional(),
+  /** Bagian diskon manual SO untuk baris ini (dibagi proporsional dari diskon manual dokumen). */
+  manual_discount_amount: z.coerce.number().nonnegative().optional(),
 });
 
 export const createSalesOrderSchema = z.object({
@@ -20,7 +22,7 @@ export type CreateSalesOrderInput = z.infer<typeof createSalesOrderSchema>;
 
 // goods_notes.transactions.status dipakai buat ngabaikan pengiriman yang invoice-nya sudah dibatalkan
 // (cancel_ar_invoice) -- qty-nya kebebas lagi, sama kayak recompute_order_status di DB.
-export type GoodsNoteLineQty = { qty: number; goods_notes?: { transactions: { status: string } | null } | null };
+export type GoodsNoteLineQty = { qty: number; manual_discount_amount?: number; goods_notes?: { transactions: { status: string } | null } | null };
 
 export function issuedQty(lines: GoodsNoteLineQty[]): number {
   return lines
@@ -33,6 +35,9 @@ export type SalesOrderLine = {
   item_id: string;
   qty_ordered: number;
   unit_price: number;
+  discount_amount?: number;
+  /** Bagian diskon manual SO untuk baris ini (0079). */
+  manual_discount_amount?: number;
   /** Program yang dipilih saat SO dibuat (snapshot). */
   promotion_program_id?: string | null;
   items: { name: string; uom: string };
@@ -93,4 +98,11 @@ export function soStatus(so: Pick<SalesOrder, "order_lines" | "cancelled_at">): 
 export function lineRemaining(line: Pick<SalesOrderLine, "qty_ordered" | "goods_note_lines">): number {
   const issued = issuedQty(line.goods_note_lines);
   return Math.max(0, line.qty_ordered - issued);
+}
+
+/** Qty & diskon manual yang sudah terpakai pengiriman aktif (invoice belum dibatalkan) sebuah baris SO. */
+export function issuedManual(lines: GoodsNoteLineQty[]): number {
+  return lines
+    .filter((r) => r.goods_notes?.transactions?.status !== "dibatalkan")
+    .reduce((sum, r) => sum + Number(r.manual_discount_amount ?? 0), 0);
 }

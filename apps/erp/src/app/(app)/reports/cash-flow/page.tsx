@@ -171,7 +171,7 @@ export default function CashFlowPage() {
       <FormHint>
         Investing/Financing di sini diklasifikasikan dari akun lawan (Aset Tetap non-kontra = Investing,
         Ekuitas/Utang Bank = Financing) — mekanisme terbatas, belum generik. Detail:
-        `docs/architecture/financial-reports-schema.md`.
+        `docs/schema.md`.
       </FormHint>
     </div>
   );

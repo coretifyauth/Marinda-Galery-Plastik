@@ -62,7 +62,7 @@ export default function NewItemUnitPage() {
     const hasBaseUnit = typedUnits.some((u) => u.is_base);
     if (!hasBaseUnit) {
       // Belum ada satuan dasar -- paksa baris pertama jadi satuan dasar, unit_label
-      // dikunci sama items.uom (konvensi, ref docs/domain/inventory.md).
+      // dikunci sama items.uom (konvensi, ref docs/system.md).
       setUnitIsBase(true);
       setUnitLabel(typedItem.uom);
       setConversionFactor("1");

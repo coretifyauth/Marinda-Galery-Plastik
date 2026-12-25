@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-message";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 
-// Setup Awal -- ref docs/domain/chart-of-accounts.md submodule "Onboarding / Setup Awal",
-// docs/architecture/coa-schema.md submodule "Onboarding -- Bootstrap Konfigurasi Awal".
+// Setup Awal -- ref docs/system.md submodule "Onboarding / Setup Awal",
+// docs/schema.md submodule "Onboarding -- Bootstrap Konfigurasi Awal".
 // 2 langkah, 2 RPC terpisah (bukan 1 form besar): langkah 1 nampilin daftar peran akun
 // wajib sebagai tabel (mirip halaman Pengaturan > Default Akun), 1 tombol nge-generate
 // semuanya; langkah 2 (identitas usaha + pajak) baru aktif setelah langkah 1 selesai.

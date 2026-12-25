@@ -39,7 +39,7 @@ type LineInput = {
 /**
  * Koreksi Barang Masuk: isi nilai yang BENAR. Dokumen lama dibatalkan dan dokumen baru dibuat dalam satu transaksi
  * (revise_goods_receipt, migration 0060), jadi tetap bisa walau sebagian barang sudah terjual. Selisih harga atas barang yang
- * sudah terjual masuk HPP periode berjalan. Lihat docs/domain/inventory.md "Koreksi Barang Masuk".
+ * sudah terjual masuk HPP periode berjalan. Lihat docs/system.md "Koreksi Barang Masuk".
  */
 export default function GoodsReceiptCorrectionPage() {
   const { id } = useParams<{ id: string }>();

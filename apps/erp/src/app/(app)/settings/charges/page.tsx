@@ -320,7 +320,7 @@ function DefaultAccountsManager({ accounts, canWrite }: { accounts: Account[]; c
 
 /** Kelola app_settings (kolom identitas perusahaan) — singleton (pola sama TaxSettingsCard
  * di bawah, migration 0028 gabungan tax_settings+company_settings+pos_settings), dibaca
- * live buat kop surat cetakan AR Invoice/PO (docs/domain/print-templates.md). */
+ * live buat kop surat cetakan AR Invoice/PO (docs/system.md). */
 function CompanySettingsCard({ canWrite }: { canWrite: boolean }) {
   const [settings, setSettings] = useState<CompanySettings | null>(null);
   const [name, setName] = useState("");
@@ -590,7 +590,7 @@ function TaxSettingsCard({ canWrite }: { canWrite: boolean }) {
 /** Satuan pembulatan pembayaran (app_settings.rounding_unit_cash/bank, migration 0054) --
  * pelunasan AR/AP dianggap lunas kalau nominal = sisa tagihan dibulatkan ke kelipatan satuan
  * metode bayarnya; di kasir, satuan tunai juga batas maksimal toko nombok. Konsep:
- * docs/domain/accounts-payable.md submodule "Selisih Pembulatan Pelunasan". */
+ * docs/system.md submodule "Selisih Pembulatan Pelunasan". */
 function RoundingSettingsCard({ canWrite }: { canWrite: boolean }) {
   const [loaded, setLoaded] = useState(false);
   const [cashUnit, setCashUnit] = useState("100");

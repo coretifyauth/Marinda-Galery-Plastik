@@ -16,6 +16,6 @@ Urutan (dari root repo; `<db>` = `supabase_db_<project_id>`, `run` = `docker exe
 8. `run -1 < supabase/migrations/0058_hapus_alur_barang_masuk_tanpa_tagihan.sql`, lalu `run < test-0058.sql` (data utuh, arsip lengkap dan tertutup, objek lama hilang, alur stok, klasifikasi tanpa `inbound_flow`, invarian).
 
 Jalur live yang sebenarnya adalah langkah 1–6 lalu 8 tanpa `test-0057.sql` di antaranya (`test-0058.sql` lulus di kedua jalur).
-Tiap tes memeriksa invarian buku besar (lihat `docs/architecture/goods-notes-schema.md`) dan berhenti dengan error jika ada yang bocor.
+Tiap tes memeriksa invarian buku besar (lihat `docs/schema.md`) dan berhenti dengan error jika ada yang bocor.
 
 **Penting — meniru `db push` dengan benar:** Supabase CLI menjalankan tiap statement migration TERPISAH (autocommit), bukan satu transaksi per file. Jangan menguji migration destruktif dengan `psql -1` saja (itu menyembunyikan masalah seperti `LOCK TABLE` di luar transaksi). Cara yang setia: terapkan 0056 dan 0057 lewat `psql` biasa (tanpa `-1`) lalu catat versinya di `supabase_migrations.schema_migrations`, jalankan `stage-0057.sql`, kemudian biarkan CLI menerapkan sisanya: `npx supabase migration up --local`. Migration destruktif wajib punya `begin; … commit;` eksplisit; uji kegagalan di tengah dengan menambahkan `select 1/0;` sebelum `commit;` dan pastikan tidak ada yang berubah.

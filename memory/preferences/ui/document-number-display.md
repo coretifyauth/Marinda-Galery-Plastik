@@ -1,6 +1,6 @@
 # Nomor Dokumen: Tampil di List & di Sebelah Heading Detail
 
-Diputuskan 2026-08-13 (preferensi user). Berlaku ke semua modul yang punya `doc_type` di `document_number_types` (lihat `docs/architecture/document-numbering-schema.md`).
+Diputuskan 2026-08-13 (preferensi user). Berlaku ke semua modul yang punya `doc_type` di `document_number_types` (lihat `docs/schema.md`).
 
 ## List Table
 
@@ -38,4 +38,4 @@ Diterapkan ke 12 detail page yang punya `source_ref` sendiri: `ap-bills`, `ar-in
 
 ## Referensi
 
-`docs/architecture/document-numbering-schema.md` submodule "Data Lama — Gak Dibackfill" — data lama (pre-`0011_document_numbering.sql`) tetap nampilin `source_ref` manual lama di kedua lokasi ini (list & badge), gak ada indikator visual pembeda dari dokumen baru yang bernomor resmi. Kalau suatu saat mau dibedain visualnya (misal badge abu-abu utk dokumen lama vs badge biru utk yang bernomor resmi), itu belum diputuskan.
+`docs/schema.md` submodule "Data Lama — Gak Dibackfill" — data lama (pre-`0011_document_numbering.sql`) tetap nampilin `source_ref` manual lama di kedua lokasi ini (list & badge), gak ada indikator visual pembeda dari dokumen baru yang bernomor resmi. Kalau suatu saat mau dibedain visualnya (misal badge abu-abu utk dokumen lama vs badge biru utk yang bernomor resmi), itu belum diputuskan.

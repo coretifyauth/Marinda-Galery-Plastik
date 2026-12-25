@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
-import { lineRemaining, type SalesOrder } from "@/lib/sales-orders/schema";
+import { issuedManual, issuedQty, lineRemaining, type SalesOrder } from "@/lib/sales-orders/schema";
+import { shipmentManualShare } from "@/lib/sales/manual-discount";
 import { createGoodsIssueSchema } from "@/lib/goods-issues/schema";
 import { fetchTaxSettings, resolvedPpnKeluaran, type TaxSettings } from "@/lib/tax-settings/schema";
 import {
@@ -40,6 +41,11 @@ type FulfillLineInput = {
   unit_price: number;
   /** Program yang dipilih saat SO dibuat (snapshot di baris SO) -- dipakai apa adanya, gak dicari ulang. */
   program_id: string | null;
+  /** Diskon manual baris SO + yang sudah terpakai pengiriman aktif (0079, cara A). */
+  qty_ordered: number;
+  line_manual: number;
+  used_qty: number;
+  used_manual: number;
 };
 
 type SoLineWithCategory = SalesOrder["order_lines"][number] & {
@@ -70,7 +76,7 @@ export default function FulfillSalesOrderPage() {
     const { data: soData, error: soErr } = await supabase
       .from("orders")
       .select(
-        "id, counterparty_id, order_date, expected_date, source_ref, created_at, cancelled_at, counterparties(name), order_lines(id, item_id, qty_ordered, unit_price, promotion_program_id, items(name, uom, category_id), goods_note_lines(qty, goods_notes(transactions(status))))"
+        "id, counterparty_id, order_date, expected_date, source_ref, created_at, cancelled_at, counterparties(name), order_lines(id, item_id, qty_ordered, unit_price, promotion_program_id, manual_discount_amount, items(name, uom, category_id), goods_note_lines(qty, manual_discount_amount, goods_notes(transactions(status))))"
       )
       .eq("id", id)
       .eq("direction", "SALE")
@@ -96,6 +102,10 @@ export default function FulfillSalesOrderPage() {
             qty_issued: String(remaining),
             unit_price: l.unit_price,
             program_id: l.promotion_program_id ?? null,
+            qty_ordered: Number(l.qty_ordered),
+            line_manual: Number(l.manual_discount_amount ?? 0),
+            used_qty: issuedQty(l.goods_note_lines),
+            used_manual: issuedManual(l.goods_note_lines),
           };
         })
     );
@@ -157,7 +167,8 @@ export default function FulfillSalesOrderPage() {
           orderedTotals.get(l.item_id) ?? qty
         )
       : 0;
-    return { ...l, programName: program?.name ?? null, combinedDiscount };
+    const manualShare = shipmentManualShare(l.line_manual, l.qty_ordered, l.used_qty, l.used_manual, qty);
+    return { ...l, programName: program?.name ?? null, combinedDiscount, manualShare };
   });
 
   const grossAmount = fulfillLines.reduce((sum, l) => {
@@ -165,7 +176,8 @@ export default function FulfillSalesOrderPage() {
     return Number.isNaN(qty) ? sum : sum + qty * l.unit_price;
   }, 0);
   const totalDiscount = linesWithBundle.reduce((sum, l) => sum + l.combinedDiscount, 0);
-  const fulfillAmount = grossAmount - totalDiscount;
+  const totalManual = linesWithBundle.reduce((sum, l) => sum + l.manualShare, 0);
+  const fulfillAmount = Math.round((grossAmount - totalDiscount - totalManual) * 100) / 100;
 
   async function handleFulfill(e: FormEvent) {
     e.preventDefault();
@@ -192,6 +204,7 @@ export default function FulfillSalesOrderPage() {
         qty_issued: l.qty_issued,
         order_line_id: l.order_line_id,
         discount_amount: l.combinedDiscount,
+        manual_discount_amount: l.manualShare,
       })),
       apply_tax: applyTax,
     });
@@ -251,7 +264,7 @@ export default function FulfillSalesOrderPage() {
         </div>
         <p className="text-sm text-slate-500">
           Pelanggan: {so.counterparties.name}. Tiap kali dikirim, invoice baru terbit senilai qty yang
-          dikirim sekarang — bukan nunggu sales order ini terpenuhi penuh (ref: `docs/domain/inventory.md`
+          dikirim sekarang — bukan nunggu sales order ini terpenuhi penuh (ref: `docs/system.md`
           submodul &quot;Sales Order &amp; Pemenuhan Bertahap&quot;).
         </p>
       </div>
@@ -313,6 +326,11 @@ export default function FulfillSalesOrderPage() {
                       <span className="text-xs text-emerald-600">
                         {line.programName}
                         {line.combinedDiscount > 0 ? `: diskon -Rp${line.combinedDiscount.toLocaleString("id-ID")}` : " (harga khusus)"}
+                      </span>
+                    )}
+                    {line.manualShare > 0 && (
+                      <span className="text-xs text-emerald-600">
+                        Diskon manual SO: -Rp{line.manualShare.toLocaleString("id-ID")}
                       </span>
                     )}
                   </div>
@@ -384,6 +402,12 @@ export default function FulfillSalesOrderPage() {
               <div className="flex items-center justify-between text-sm text-emerald-600">
                 <span>Diskon</span>
                 <span className="font-mono">-Rp{totalDiscount.toLocaleString("id-ID")}</span>
+              </div>
+            )}
+            {totalManual > 0 && (
+              <div className="flex items-center justify-between text-sm text-emerald-600">
+                <span>Diskon Manual</span>
+                <span className="font-mono">-Rp{totalManual.toLocaleString("id-ID")}</span>
               </div>
             )}
             <p className="mt-2 text-sm text-slate-500">Nilai Invoice</p>

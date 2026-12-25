@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { invoiceStatus, type ArInvoice } from "@/lib/ar-invoices/schema";
-import { createArCreditNoteSchema, type GoodsIssueForInvoice } from "@/lib/ar-credit-notes/schema";
+import { createArCreditNoteSchema, goodsLineNet, type GoodsIssueForInvoice } from "@/lib/ar-credit-notes/schema";
 import { generateDocumentNumber } from "@/lib/document-numbers";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -25,7 +25,8 @@ type ReturnLineInput = {
   uom: string;
   qty_available: number;
   qty_returned: string;
-  unit_price: number | null;
+  /** Nilai net baris (setelah diskon Program & manual) -- null kalau harga baris gak tercatat. */
+  line_net: number | null;
 };
 
 export default function CreateArCreditNotePage() {
@@ -49,12 +50,18 @@ export default function CreateArCreditNotePage() {
   // Nominal retur otomatis dihitung dari qty x harga jual per item (order_lines.unit_price),
   // cuma valid kalau SEMUA baris yang qty-nya diisi punya harga itu -- item dari jalur jual
   // langsung (walk-in, gak lewat Sales Order) gak punya harga per item di mana pun (lihat
-  // docs/domain/print-templates.md "Harga Per Item"), jadi baris kayak gitu tetap wajib input manual.
+  // docs/system.md "Harga Per Item"), jadi baris kayak gitu tetap wajib input manual.
   const returActiveLines = returLines.filter((l) => (Number(l.qty_returned) || 0) > 0);
   const returAutoCalcEligible =
-    !!goodsIssue && returActiveLines.length > 0 && returActiveLines.every((l) => l.unit_price != null);
+    !!goodsIssue && returActiveLines.length > 0 && returActiveLines.every((l) => l.line_net != null);
+  // Retur dihargai NET (yang benar-benar dibayar): bagian nilai net baris sebanding qty yang diretur.
   const returAutoAmount = returAutoCalcEligible
-    ? returActiveLines.reduce((sum, l) => sum + (l.unit_price ?? 0) * (Number(l.qty_returned) || 0), 0)
+    ? Math.round(
+        returActiveLines.reduce(
+          (sum, l) => sum + ((l.line_net ?? 0) * (Number(l.qty_returned) || 0)) / l.qty_available,
+          0
+        ) * 100
+      ) / 100
     : null;
   const effectiveReturAmount = returAutoCalcEligible ? returAutoAmount ?? 0 : Number(returAmount) || 0;
 
@@ -79,7 +86,7 @@ export default function CreateArCreditNotePage() {
       supabase.from("journal_entries").select("reverses_entry_id").not("reverses_entry_id", "is", null),
       supabase
         .from("goods_notes")
-        .select("id, goods_note_lines(item_id, qty, order_line_id, items(name, uom), order_lines(unit_price))")
+        .select("id, goods_note_lines(item_id, qty, order_line_id, unit_price, discount_amount, manual_discount_amount, items(name, uom), order_lines(unit_price))")
         .eq("transaction_id", id)
         .eq("type", "OUTBOUND")
         .maybeSingle(),
@@ -102,7 +109,7 @@ export default function CreateArCreditNotePage() {
             uom: l.items.uom,
             qty_available: l.qty,
             qty_returned: "",
-            unit_price: l.order_lines?.unit_price ?? null,
+            line_net: goodsLineNet(l),
           }))
         : []
     );
@@ -243,7 +250,7 @@ export default function CreateArCreditNotePage() {
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="retur_amount">
                   Nominal Retur (kurangin piutang)
-                  {returAutoCalcEligible && " — otomatis dari qty x harga jual"}
+                  {returAutoCalcEligible && " — otomatis dari nilai net (setelah diskon) sebanding qty"}
                 </Label>
                 <Input
                   id="retur_amount"

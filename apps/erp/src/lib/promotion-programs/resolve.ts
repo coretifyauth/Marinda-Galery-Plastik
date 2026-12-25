@@ -3,7 +3,7 @@
  * resolve_program_discount. Hasil di sini cuma PREVIEW/penentu harga yang dikirim ke RPC; di jalur
  * kasir (create_pos_sale) diskon dihitung ULANG di server.
  * WAJIB tetap mirror apps/pos/src/lib/promotion-programs.ts kalau salah satu diubah.
- * Ref: docs/domain/promotion-programs.md, docs/architecture/promotion-programs-schema.md. */
+ * Ref: docs/system.md, docs/schema.md. */
 
 export type ProgramDiscount = {
   id: string;

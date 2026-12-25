@@ -5,7 +5,7 @@ vi.mock("@/lib/supabase/client", () => ({ supabase: {} }));
 
 import { changePct, computeSalesPurchaseMonth, sumSalesPurchase } from "./sales-purchase";
 
-// Contoh angka di docs/domain/financial-reports.md "Dashboard Penjualan & Pembelian":
+// Contoh angka di docs/system.md "Dashboard Penjualan & Pembelian":
 // jual (setelah diskon) 9jt, retur 0,5jt, HPP 5,5jt, beli 12jt.
 const raw = {
   month: "2026-10-01",

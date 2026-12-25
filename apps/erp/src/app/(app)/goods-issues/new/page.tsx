@@ -32,6 +32,7 @@ import { LoadingScreen } from "@/components/ui/loading-screen";
 import { ItemPicker } from "@/components/pickers/item-picker";
 import { useItemCache } from "@/lib/pickers/use-item-cache";
 import { CounterpartyPicker } from "@/components/pickers/counterparty-picker";
+import { allocateManualDiscount, manualDiscountError } from "@/lib/sales/manual-discount";
 
 type LineInput = {
   item_id: string;
@@ -58,6 +59,7 @@ export default function NewGoodsIssuePage() {
   const [description, setDescription] = useState("");
   const [defaultAccounts, setDefaultAccounts] = useState<Record<string, ResolvedAccount>>({});
   const [lines, setLines] = useState<LineInput[]>([emptyLine()]);
+  const [manualDiscount, setManualDiscount] = useState("");
   const [extraLines, setExtraLines] = useState<ChargeLineInput[]>([]);
   const [chargeTypes, setChargeTypes] = useState<ChargeCategoryWithAccount[]>([]);
   const [taxSettings, setTaxSettings] = useState<TaxSettings | null>(null);
@@ -65,7 +67,7 @@ export default function NewGoodsIssuePage() {
   const [formError, setFormError] = useState<string | null>(null);
   const draft = useFormDraft(
     "goods-issues/new",
-    { customerId, invoiceDate, description, lines, extraLines, applyTax },
+    { customerId, invoiceDate, description, lines, extraLines, applyTax, manualDiscount },
     (d) => {
       setCustomerId(d.customerId);
       setInvoiceDate(d.invoiceDate);
@@ -73,6 +75,7 @@ export default function NewGoodsIssuePage() {
       setLines(d.lines);
       setExtraLines(d.extraLines);
       setApplyTax(d.applyTax);
+      setManualDiscount(d.manualDiscount ?? "");
     },
     !checkingSession
   );
@@ -159,13 +162,27 @@ export default function NewGoodsIssuePage() {
 
   const grossAmount = lines.reduce((sum, l) => sum + l.amount, 0);
   const totalDiscount = linesWithBundle.reduce((sum, l) => sum + l.combinedDiscount, 0);
-  const totalAmount = grossAmount - totalDiscount;
+  const totalAfterProgram = grossAmount - totalDiscount;
+  // Diskon manual (0079): nominal per penjualan, di atas Program, dibagi proporsional ke nilai net baris.
+  const manualValue = Number(manualDiscount) || 0;
+  const manualError = manualDiscountError(manualValue, totalAfterProgram);
+  const manualShares = allocateManualDiscount(
+    manualError ? 0 : manualValue,
+    linesWithBundle.map((l) => Math.max(l.amount - l.combinedDiscount, 0))
+  );
+  const totalAmount = totalAfterProgram - (manualError ? 0 : manualValue);
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
+    if (manualError) {
+      setFormError(manualError);
+      return;
+    }
 
-    const activeLines = linesWithBundle.filter((l) => l.item_id.trim() !== "" && l.qty.trim() !== "");
+    const activeLines = linesWithBundle
+      .map((l, i) => ({ ...l, manualShare: manualShares[i] }))
+      .filter((l) => l.item_id.trim() !== "" && l.qty.trim() !== "");
     const convertedLines = activeLines.map((l) => ({
       item_id: l.item_id,
       qty_issued: Number(l.qty),
@@ -173,6 +190,7 @@ export default function NewGoodsIssuePage() {
       // harga tetap Program masuk lewat nilai invoice (credit_lines, sudah net); yang dicatat di baris
       // hanya diskon persen/nominal Program -- harga tetap = diskon 0.
       discount_amount: l.sendDiscount,
+      manual_discount_amount: l.manualShare,
     }));
 
     const creditLines = [
@@ -385,6 +403,29 @@ export default function NewGoodsIssuePage() {
               <div className="flex items-center justify-between text-sm text-emerald-600">
                 <span>Diskon</span>
                 <span className="font-mono">-Rp{totalDiscount.toLocaleString("id-ID")}</span>
+              </div>
+            )}
+            <div className="mt-3 flex flex-col gap-1.5">
+              <Label htmlFor="manual_discount">Diskon Manual (Rp, opsional)</Label>
+              <Input
+                id="manual_discount"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="0"
+                value={manualDiscount}
+                onChange={(e) => setManualDiscount(e.target.value)}
+              />
+              {manualError ? (
+                <p className="text-xs text-red-600">{manualError}</p>
+              ) : (
+                <p className="text-xs text-slate-500">Potongan nego per penjualan, di atas diskon Program.</p>
+              )}
+            </div>
+            {!manualError && manualValue > 0 && (
+              <div className="mt-2 flex items-center justify-between text-sm text-emerald-600">
+                <span>Diskon Manual</span>
+                <span className="font-mono">-Rp{manualValue.toLocaleString("id-ID")}</span>
               </div>
             )}
             <p className="mt-2 text-sm text-slate-500">Jumlah Pendapatan</p>

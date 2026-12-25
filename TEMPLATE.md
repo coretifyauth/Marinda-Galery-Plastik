@@ -22,7 +22,7 @@ Update juga `project_id` di `supabase/config.toml` ke nama project kamu.
 
 `db push` di atas cuma bikin SCHEMA-nya (tabel kosong) — Chart of Accounts, Default Akun,
 dan identitas usaha sengaja gak lagi ikut ke-seed migration. Login sebagai admin pertama
-(buat manual lewat database, lihat `docs/architecture/coa-schema.md` submodule "Registrasi
+(buat manual lewat database, lihat `docs/schema.md` submodule "Registrasi
 & Manajemen User"), lalu buka `/setup` — wizard ini nerapin template COA dagang/jasa
 generik + Default Akun + Daftar Jenis Dokumen dalam 1 klik, kamu tinggal isi identitas
 usaha & status pajak.
@@ -34,7 +34,7 @@ Buka Claude Code di repo baru, jalankan skill `/customize-template` (atau minta 
 - Interview jenis bisnis kamu & modul mana dari Domain Roadmap (`AGENTS.md`) yang kepake.
 - Bantu tentuin akun tambahan di luar template bawaan (manufaktur: WIP/raw material, dst) —
   ditambah lewat `/accounts/new` setelah `/setup` jalan, bukan edit seed migration.
-- Tanya mau dikosongin atau dipertahankan riwayat `memory/scope-debt/` + narrative
+- Tanya mau dikosongin atau dipertahankan riwayat `docs/system.md` §10 + narrative
   `memory/brief.md` project asal (itu riwayat development template, bukan punya kamu).
 
 Setelah itu, development fitur baru ikut proses normal repo ini — gerbang wajib
@@ -52,9 +52,9 @@ money non-float).
 
 ## Yang project-specific (disesuaikan lewat `/customize-template` atau `/setup`)
 
-- `docs/domain/*.md` — knowledge akuntansi per modul, generic tapi modul yang gak kepake
+- `docs/system.md` — knowledge akuntansi per modul, generic tapi modul yang gak kepake
   boleh dihapus.
-- `memory/scope-debt/*.md`, narrative di `memory/brief.md` — riwayat keputusan development
+- `docs/system.md` §10, `memory/brief.md` — riwayat keputusan development
   template asal, opsional dikosongin buat start fresh.
 - Chart of Accounts — template bawaan diisi lewat `/setup`; akun tambahan di luar itu (mis.
   manufaktur butuh WIP/raw material) ditambah lewat `/accounts/new` setelahnya, bukan lewat

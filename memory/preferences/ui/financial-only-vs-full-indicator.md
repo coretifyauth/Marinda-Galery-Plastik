@@ -1,6 +1,6 @@
 # Retur AP/AR: Badge Financial-Only vs Full, Tab Disaring Sesuai
 
-Diputuskan 2026-08-13 (preferensi user), diterapkan di `ap-bills/[id]/view.tsx` dan `ar-invoices/[id]/view.tsx`. Konteks bisnis lengkap: `docs/domain/accounts-payable.md` & `docs/domain/accounts-receivable.md` submodule "Retur Barang ke Supplier"/"Retur Barang dari Customer".
+Diputuskan 2026-08-13 (preferensi user), diterapkan di `ap-bills/[id]/view.tsx` dan `ar-invoices/[id]/view.tsx`. Konteks bisnis lengkap: `docs/system.md` & `docs/system.md` submodule "Retur Barang ke Supplier"/"Retur Barang dari Customer".
 
 ## Kenapa
 

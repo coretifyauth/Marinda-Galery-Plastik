@@ -4,7 +4,7 @@
  * Di kasir ini PREVIEW: nilai otoritatif dihitung ULANG server-side di create_pos_sale (diskon Program;
  * harga tetap dipercaya dari unit_price, sama seperti harga normal). Mirror SQL:
  * supabase/migrations/0072_promotion_programs.sql.
- * Ref: docs/domain/promotion-programs.md, docs/architecture/promotion-programs-schema.md. */
+ * Ref: docs/system.md, docs/schema.md. */
 import { supabase } from "./supabase/client";
 import { getKeyValue, setKeyValue } from "./local-db";
 

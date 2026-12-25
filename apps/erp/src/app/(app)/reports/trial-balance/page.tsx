@@ -166,7 +166,7 @@ export default function TrialBalancePage() {
         <p className={`text-sm ${isBalanced ? "text-emerald-600" : "text-red-600"}`}>
           {isBalanced
             ? "✓ Balance — total debit sama total kredit."
-            : "✗ Gak balance — ada bug di modul lain, bukan toleransi pembulatan (lihat docs/domain/financial-reports.md)."}
+            : "✗ Gak balance — ada bug di modul lain, bukan toleransi pembulatan (lihat docs/system.md)."}
         </p>
       )}
     </div>

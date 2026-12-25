@@ -1,5 +1,5 @@
 /** Logika murni (tanpa React/Supabase) buat scan kode & operasi keranjang POS -- dipisah dari
- * page.tsx biar bisa dites langsung (scan.test.ts). Ref: docs/domain/inventory.md submodule
+ * page.tsx biar bisa dites langsung (scan.test.ts). Ref: docs/system.md submodule
  * "Kode Scan Barang" -- 2 level kode (barang & satuan), satuan jual default, stok dicek GABUNGAN
  * per barang di satuan dasar. Validasi oversell otoritatif tetap di create_pos_sale; ini cuma
  * biar kasir langsung tau di layar, gak nunggu klik bayar. */
@@ -64,7 +64,7 @@ export function resolveScan(code: string, rows: ItemRow[]): ScanResult {
 }
 
 export function buildStockMap(rows: ItemRow[]): StockMap {
-  // avg_cost 0 = barang gratis (HPP Rp0), tetap bisa dijual -- docs/domain/inventory.md.
+  // avg_cost 0 = barang gratis (HPP Rp0), tetap bisa dijual -- docs/system.md.
   return new Map(rows.map((r) => [r.id, { onHand: r.inventory_balances?.qty_on_hand ?? 0, uom: r.uom }]));
 }
 

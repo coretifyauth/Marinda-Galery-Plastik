@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase/client";
 // nentuin aplikasi mana yang boleh dipakai, bukan cuma boleh-ngapain-aja di dalamnya.
 // cashier gak boleh masuk ERP (aplikasi kasir sendiri ada di apps/pos) -- master boleh
 // ke mana-mana karena selalu pegang role admin+cashier sekaligus (lihat
-// docs/architecture/coa-schema.md submodule "Registrasi & Manajemen User").
+// docs/schema.md submodule "Registrasi & Manajemen User").
 export const ERP_ALLOWED_ROLES = ["admin", "master"];
 
 export async function hasErpAccess(userId: string): Promise<boolean> {

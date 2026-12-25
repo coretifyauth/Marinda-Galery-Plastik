@@ -557,7 +557,7 @@ export function ItemDetailView({ id }: { id: string }) {
 
       <p className="text-sm text-slate-500">
         Weighted Average gak nyimpen riwayat per-batch — cuma 1 angka rata-rata berjalan,
-        dihitung ulang tiap ada penerimaan baru (ref <code>docs/domain/inventory.md</code>).
+        dihitung ulang tiap ada penerimaan baru (ref <code>docs/system.md</code>).
       </p>
 
       <DetailRows groups={detailGroups} />

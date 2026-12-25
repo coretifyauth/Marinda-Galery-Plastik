@@ -34,7 +34,7 @@ export type ArReturnCredit = {
  * Sisa saldo kredit retur derived dari refunds — bukan kolom. Cuma 1 disposisi (refund tunai),
  * gak ada lagi jalur "dipakai motong invoice lain" (memory/scope-debt/ar-return-credit-resolution.md,
  * sudah diimplementasi) maupun "diselesaikan lewat ganti barang" (dilarang eksplisit, lihat
- * docs/domain/accounts-receivable.md). Mirror `ap-return-credits/schema.ts`. Refund gak pernah
+ * docs/system.md). Mirror `ap-return-credits/schema.ts`. Refund gak pernah
  * punya jalur reversal di fitur ini (beda dari deposit/write-off application yang bisa di-unwind
  * lewat cancel_ar_invoice), jadi gak butuh exclude berdasar reversedEntryIds.
  */
